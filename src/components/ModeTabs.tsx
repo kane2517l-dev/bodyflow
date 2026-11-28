@@ -1,0 +1,87 @@
+import { Activity, Dumbbell, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
+import { MODE_THEMES, WorkoutMode } from '../types/workout';
+
+interface ModeTabsProps {
+  mode: WorkoutMode;
+  onChange: (mode: WorkoutMode) => void;
+}
+
+const MODE_ORDER: WorkoutMode[] = ['sos', 'stretch', 'fitness'];
+
+export function ModeTabs({ mode, onChange }: ModeTabsProps) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Режим тренировки"
+      className="bg-slate-200/75 dark:bg-slate-800/90 p-1 rounded-2xl flex items-center gap-1 transition-colors"
+    >
+      {MODE_ORDER.map((modeId) => {
+        const item = MODE_THEMES[modeId];
+        const isActive = mode === modeId;
+        const activeTextVar =
+          modeId === 'sos'
+            ? 'var(--bf-sos-text)'
+            : modeId === 'stretch'
+              ? 'var(--bf-stretch-text)'
+              : 'var(--bf-fitness-text)';
+
+        return (
+          <button
+            key={modeId}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            onClick={() => onChange(modeId)}
+            className={`relative min-h-[42px] px-2.5 rounded-xl text-[12.5px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900 ${
+              modeId === 'sos' ? 'flex-[1.45]' : 'flex-1'
+            } ${item.ringClass} ${
+              isActive
+                ? 'text-slate-900 dark:text-slate-50'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            {isActive && (
+              <motion.span
+                layoutId="activeModeTab"
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                className="absolute inset-0 bg-white dark:bg-slate-900 rounded-xl shadow-[0_1px_4px_rgba(15,23,42,0.08)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.35)] border border-transparent dark:border-slate-700/70"
+              />
+            )}
+
+            <span className="relative z-10 flex items-center gap-1.5">
+              {modeId === 'sos' && (
+                <Activity
+                  className="w-3.5 h-3.5 shrink-0 transition-colors"
+                  style={{ color: isActive ? item.hex : 'currentColor' }}
+                  strokeWidth={2.4}
+                />
+              )}
+              {modeId === 'stretch' && (
+                <Sparkles
+                  className="w-3.5 h-3.5 shrink-0 transition-colors"
+                  style={{ color: isActive ? item.hex : 'currentColor' }}
+                  strokeWidth={2.2}
+                />
+              )}
+              {modeId === 'fitness' && (
+                <Dumbbell
+                  className="w-3.5 h-3.5 shrink-0 transition-colors"
+                  style={{ color: isActive ? item.hex : 'currentColor' }}
+                  strokeWidth={2.2}
+                />
+              )}
+              <span
+                style={{
+                  color: isActive ? activeTextVar : undefined,
+                }}
+              >
+                {item.label}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

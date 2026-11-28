@@ -1,0 +1,261 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+
+    /* Semantic surface & text tokens */
+    --bf-bg-outer: #F1F5F9;
+    --bf-bg-app: #F8FAFC;
+    --bf-surface: #FFFFFF;
+    --bf-surface-subtle: #F8FAFC;
+    --bf-surface-elevated: #F1F5F9;
+    --bf-border: rgba(226, 232, 240, 0.85);
+    --bf-text-primary: #0F172A;
+    --bf-text-secondary: #475569;
+    --bf-text-muted: #94A3B8;
+
+    /* Mode readable text & soft surface tokens */
+    --bf-sos-soft: rgba(249, 115, 22, 0.10);
+    --bf-sos-light: rgba(249, 115, 22, 0.22);
+    --bf-sos-text: #C2410C;
+    --bf-stretch-soft: rgba(16, 185, 129, 0.10);
+    --bf-stretch-light: rgba(16, 185, 129, 0.22);
+    --bf-stretch-text: #047857;
+    --bf-fitness-soft: rgba(37, 99, 235, 0.10);
+    --bf-fitness-light: rgba(37, 99, 235, 0.22);
+    --bf-fitness-text: #1D4ED8;
+
+    /* Anatomical SVG, timer ring, and chart tokens */
+    --bf-body-grad-start: #F1F5F9;
+    --bf-body-grad-mid: #E9EFF5;
+    --bf-body-grad-end: #E2E8F0;
+    --bf-body-stroke: #CBD5E1;
+    --bf-body-ear: #EAEFF5;
+    --bf-zone-fill: #FFFFFF;
+    --bf-zone-stroke: #94A3B8;
+    --bf-callout-line: #CBD5E1;
+    --bf-callout-text: #475569;
+    --bf-mini-body-fill: #E2E8F0;
+    --bf-mini-body-stroke: #CBD5E1;
+    --bf-pose-limb: #334155;
+    --bf-pose-limb-muted: #475569;
+    --bf-pose-mat: #CBD5E1;
+    --bf-ring-track: #E2E8F0;
+    --bf-chart-grid: #E2E8F0;
+    --bf-chart-track: #F1F5F9;
+    --bf-chart-label: #475569;
+    --bf-chart-today: #0F172A;
+    --bf-chart-day: #64748B;
+    --bf-visual-top: #F8FAFC;
+    --bf-visual-mid: #FFFFFF;
+    --bf-visual-bottom: #F8FAFC;
+  }
+
+  .dark {
+    /* Refined deep slate dark surfaces (no pure #000) */
+    --bf-bg-outer: #090E1A;
+    --bf-bg-app: #0F172A;
+    --bf-surface: #1E293B;
+    --bf-surface-subtle: #162033;
+    --bf-surface-elevated: #263348;
+    --bf-border: rgba(51, 65, 85, 0.8);
+    --bf-text-primary: #F8FAFC;
+    --bf-text-secondary: #CBD5E1;
+    --bf-text-muted: #94A3B8;
+
+    /* Luminous mode accents for dark surfaces */
+    --bf-sos-soft: rgba(249, 115, 22, 0.16);
+    --bf-sos-light: rgba(249, 115, 22, 0.30);
+    --bf-sos-text: #FB923C;
+    --bf-stretch-soft: rgba(16, 185, 129, 0.16);
+    --bf-stretch-light: rgba(16, 185, 129, 0.30);
+    --bf-stretch-text: #34D399;
+    --bf-fitness-soft: rgba(59, 130, 246, 0.18);
+    --bf-fitness-light: rgba(59, 130, 246, 0.32);
+    --bf-fitness-text: #60A5FA;
+
+    /* Anatomical SVG, timer ring, and chart dark tokens */
+    --bf-body-grad-start: #2A3950;
+    --bf-body-grad-mid: #233045;
+    --bf-body-grad-end: #1D283A;
+    --bf-body-stroke: #475569;
+    --bf-body-ear: #263449;
+    --bf-zone-fill: #1E293B;
+    --bf-zone-stroke: #64748B;
+    --bf-callout-line: #475569;
+    --bf-callout-text: #CBD5E1;
+    --bf-mini-body-fill: #2B3A50;
+    --bf-mini-body-stroke: #475569;
+    --bf-pose-limb: #E2E8F0;
+    --bf-pose-limb-muted: #94A3B8;
+    --bf-pose-mat: #475569;
+    --bf-ring-track: #334155;
+    --bf-chart-grid: #334155;
+    --bf-chart-track: #162033;
+    --bf-chart-label: #CBD5E1;
+    --bf-chart-today: #F8FAFC;
+    --bf-chart-day: #94A3B8;
+    --bf-visual-top: #182235;
+    --bf-visual-mid: #1E293B;
+    --bf-visual-bottom: #162032;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bf-bg-outer);
+    color: var(--bf-text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Interactive Exercise Visualizer CSS Animations */
+@keyframes bf-zone-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes bf-zone-halo {
+  0%, 100% {
+    opacity: 0.14;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes bf-breath-orb {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.76);
+    opacity: 0.55;
+  }
+}
+
+@keyframes bf-breath-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.15;
+  }
+  50% {
+    transform: scale(1.42);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(0.8);
+    opacity: 0.15;
+  }
+}
+
+@keyframes bf-pose-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4.5px);
+  }
+}
+
+@keyframes bf-pose-sway {
+  0%, 100% {
+    transform: rotate(-3.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes bf-pose-arch {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(-3px) scaleY(1.05);
+  }
+}
+
+@keyframes bf-pose-lift {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-4deg);
+  }
+}
+
+.bf-anim-zone {
+  animation: bf-zone-pulse 2.2s ease-in-out infinite;
+}
+
+.bf-anim-zone-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bf-zone-halo 2.2s ease-in-out infinite;
+}
+
+.bf-anim-breath-orb {
+  animation: bf-breath-orb 8s ease-in-out infinite;
+}
+
+.bf-anim-breath-ring {
+  animation: bf-breath-ring 8s ease-in-out infinite;
+}
+
+.bf-anim-pose-bob {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bf-pose-bob 3.2s ease-in-out infinite;
+}
+
+.bf-anim-pose-sway {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bf-pose-sway 3.6s ease-in-out infinite;
+}
+
+.bf-anim-pose-arch {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bf-pose-arch 3.4s ease-in-out infinite;
+}
+
+.bf-anim-pose-lift {
+  transform-box: fill-box;
+  transform-origin: 40% 75%;
+  animation: bf-pose-lift 3.4s ease-in-out infinite;
+}
+
+/* Freeze all visualizer CSS animations cleanly when paused */
+.bf-paused,
+.bf-paused * {
+  animation-play-state: paused !important;
+}

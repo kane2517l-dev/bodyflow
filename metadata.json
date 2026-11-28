@@ -1,0 +1,6 @@
+{
+  "name": "BodyFlow",
+  "description": "Мобильный генератор комплексов упражнений с интерактивной картой тела для снятия зажимов, растяжки и фитнеса.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

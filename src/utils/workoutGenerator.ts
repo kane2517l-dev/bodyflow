@@ -1,0 +1,428 @@
+import { EXERCISES, Exercise, ExerciseEquipment } from '../data/exercises';
+import {
+  ALL_ZONES,
+  BodySide,
+  EnergyLevel,
+  EquipmentId,
+  QuickScenario,
+  WorkoutMode,
+  getDefaultEnergyLevel,
+} from '../types/workout';
+import { FavoriteWorkout } from './storage';
+
+export interface GeneratedExerciseItem {
+  exercise: Exercise;
+  isAdjacentSupport: boolean;
+}
+
+export interface GeneratedWorkout {
+  id: string;
+  title: string;
+  zoneId: string;
+  zoneName: string;
+  mode: WorkoutMode;
+  side: BodySide;
+  durationMinutes: number;
+  energyLevel: EnergyLevel;
+  equipment: EquipmentId;
+  isScenario: boolean;
+  items: GeneratedExerciseItem[];
+  estimatedTotalSec: number;
+}
+
+/**
+ * Maps UI BodyMap zone IDs (neck-front, neck-back, upper-back, lower-back)
+ * to the canonical exercise dataset zone keys (neck, upper_back, lower_back).
+ */
+export function normalizeExerciseZone(zoneId: string): string {
+  switch (zoneId) {
+    case 'neck-front':
+    case 'neck-back':
+      return 'neck';
+    case 'upper-back':
+      return 'upper_back';
+    case 'lower-back':
+      return 'lower_back';
+    default:
+      return zoneId;
+  }
+}
+
+const ADJACENT_ZONES: Record<string, string[]> = {
+  neck: ['upper_back', 'shoulders', 'chest', 'lower_back'],
+  shoulders: ['upper_back', 'chest', 'neck', 'abs'],
+  chest: ['shoulders', 'upper_back', 'abs', 'neck'],
+  upper_back: ['shoulders', 'neck', 'lower_back', 'chest'],
+  abs: ['lower_back', 'hips', 'glutes', 'chest', 'upper_back'],
+  lower_back: ['glutes', 'hips', 'upper_back', 'hamstrings', 'abs'],
+  hips: ['glutes', 'lower_back', 'quads', 'hamstrings', 'abs'],
+  glutes: ['hips', 'hamstrings', 'lower_back', 'quads'],
+  quads: ['hips', 'knees', 'glutes', 'hamstrings', 'calves'],
+  hamstrings: ['glutes', 'lower_back', 'calves', 'hips', 'quads'],
+  knees: ['quads', 'hips', 'calves', 'hamstrings', 'feet'],
+  calves: ['feet', 'hamstrings', 'knees', 'quads'],
+  feet: ['calves', 'knees', 'hamstrings', 'hips'],
+};
+
+export function mapEquipmentToExercise(
+  mode: WorkoutMode,
+  equipment: EquipmentId
+): ExerciseEquipment {
+  if (mode !== 'fitness') {
+    return 'none';
+  }
+  if (equipment === 'bands') return 'bands';
+  if (equipment === 'dumbbells') return 'dumbbells';
+  return 'none';
+}
+
+export function getTargetExerciseCount(durationMinutes: number): number {
+  if (durationMinutes <= 5) return 4;
+  if (durationMinutes <= 8) return 5;
+  if (durationMinutes <= 12) return 6;
+  return 8;
+}
+
+function rotateArray<T>(list: T[], seed: number): T[] {
+  if (list.length <= 1 || seed === 0) return [...list];
+  const offset = ((seed % list.length) + list.length) % list.length;
+  return [...list.slice(offset), ...list.slice(0, offset)];
+}
+
+function reduceRepsSetsByOne(reps: string | null): string | null {
+  if (!reps) return reps;
+  return reps.replace(/^(\d+)(\s*[xх×])/i, (_, setsStr: string, sep: string) => {
+    const sets = Number.parseInt(setsStr, 10);
+    const reduced = Math.max(1, sets - 1);
+    return `${reduced}${sep}`;
+  });
+}
+
+export function applyEnergyLevelToExercise(
+  exercise: Exercise,
+  mode: WorkoutMode,
+  energyLevel: EnergyLevel
+): Exercise {
+  if (mode === 'fitness') {
+    if (energyLevel === 'gentle') {
+      return {
+        ...exercise,
+        reps: reduceRepsSetsByOne(exercise.reps),
+        restSec: 60,
+      };
+    }
+    return { ...exercise };
+  }
+
+  // SOS & Stretch modes
+  if (energyLevel === 'gentle') {
+    return {
+      ...exercise,
+      durationSec: 30,
+      restSec: 20,
+    };
+  }
+
+  return {
+    ...exercise,
+    durationSec: exercise.durationSec,
+    restSec: Math.min(15, Math.max(10, exercise.restSec)),
+  };
+}
+
+export interface GenerateWorkoutParams {
+  zoneId: string;
+  mode: WorkoutMode;
+  side: BodySide;
+  durationMinutes: number;
+  energyLevel?: EnergyLevel;
+  equipment: EquipmentId;
+  scenario?: QuickScenario | null;
+  variationSeed?: number;
+}
+
+export function generateWorkout({
+  zoneId,
+  mode,
+  side,
+  durationMinutes,
+  energyLevel,
+  equipment,
+  scenario = null,
+  variationSeed = 0,
+}: GenerateWorkoutParams): GeneratedWorkout {
+  const resolvedEnergyLevel = energyLevel ?? getDefaultEnergyLevel(mode);
+  const targetCount = getTargetExerciseCount(durationMinutes);
+  const desiredEquipment = mapEquipmentToExercise(mode, equipment);
+  const canonicalZone = normalizeExerciseZone(zoneId);
+  const adjacentZoneIds = ADJACENT_ZONES[canonicalZone] ?? [];
+
+  const modePool = EXERCISES.filter((ex) => ex.mode === mode);
+  const selectedIds = new Set<string>();
+  const items: GeneratedExerciseItem[] = [];
+
+  const addCandidates = (
+    candidates: Exercise[],
+    isAdjacentSupport: boolean
+  ) => {
+    const ordered = rotateArray(candidates, variationSeed);
+    for (const exercise of ordered) {
+      if (items.length >= targetCount) break;
+      if (selectedIds.has(exercise.id)) continue;
+      selectedIds.add(exercise.id);
+      items.push({
+        exercise: applyEnergyLevelToExercise(
+          exercise,
+          mode,
+          resolvedEnergyLevel
+        ),
+        isAdjacentSupport,
+      });
+    }
+  };
+
+  // Tier 1: Exact zone + exact mode + exact equipment
+  addCandidates(
+    modePool.filter(
+      (ex) =>
+        ex.zone.includes(canonicalZone) && ex.equipment === desiredEquipment
+    ),
+    false
+  );
+
+  // Tier 2 (Fitness with bands/dumbbells): Exact zone + bodyweight fallback
+  if (items.length < targetCount && desiredEquipment !== 'none') {
+    addCandidates(
+      modePool.filter(
+        (ex) => ex.zone.includes(canonicalZone) && ex.equipment === 'none'
+      ),
+      false
+    );
+  }
+
+  // Tier 3: Adjacent zones in anatomical order + exact equipment
+  for (const adjZone of adjacentZoneIds) {
+    if (items.length >= targetCount) break;
+    addCandidates(
+      modePool.filter(
+        (ex) => ex.zone.includes(adjZone) && ex.equipment === desiredEquipment
+      ),
+      true
+    );
+  }
+
+  // Tier 4: Adjacent zones + bodyweight fallback
+  if (items.length < targetCount && desiredEquipment !== 'none') {
+    for (const adjZone of adjacentZoneIds) {
+      if (items.length >= targetCount) break;
+      addCandidates(
+        modePool.filter(
+          (ex) => ex.zone.includes(adjZone) && ex.equipment === 'none'
+        ),
+        true
+      );
+    }
+  }
+
+  // Tier 5: Any remaining exercises in the same mode with compatible equipment
+  if (items.length < targetCount) {
+    addCandidates(
+      modePool.filter(
+        (ex) => ex.equipment === desiredEquipment || ex.equipment === 'none'
+      ),
+      true
+    );
+  }
+
+  const matchedZone = ALL_ZONES.find((z) => z.id === zoneId);
+  const zoneName = matchedZone?.name ?? scenario?.zoneLabel ?? 'Выбранная зона';
+  const title = scenario ? scenario.title : zoneName;
+
+  const estimatedTotalSec = items.reduce(
+    (sum, item, idx) =>
+      sum +
+      item.exercise.durationSec +
+      (idx < items.length - 1 ? item.exercise.restSec : 0),
+    0
+  );
+
+  return {
+    id: `${mode}-${zoneId}-${durationMinutes}-${resolvedEnergyLevel}-${variationSeed}`,
+    title,
+    zoneId,
+    zoneName,
+    mode,
+    side,
+    durationMinutes,
+    energyLevel: resolvedEnergyLevel,
+    equipment,
+    isScenario: Boolean(scenario),
+    items,
+    estimatedTotalSec,
+  };
+}
+
+export function replaceExerciseAtIndex(
+  workout: GeneratedWorkout,
+  index: number,
+  previouslySeenIds: string[] = []
+): GeneratedWorkout | null {
+  if (index < 0 || index >= workout.items.length) return null;
+
+  const currentIds = new Set(workout.items.map((item) => item.exercise.id));
+  const seenSet = new Set(previouslySeenIds);
+  const desiredEquipment = mapEquipmentToExercise(
+    workout.mode,
+    workout.equipment
+  );
+  const canonicalZone = normalizeExerciseZone(workout.zoneId);
+  const adjacentZoneIds = ADJACENT_ZONES[canonicalZone] ?? [];
+  const modePool = EXERCISES.filter((ex) => ex.mode === workout.mode);
+
+  const pickCandidate = (
+    predicate: (ex: Exercise) => boolean,
+    preferUnseen: boolean
+  ): Exercise | undefined => {
+    return modePool.find((ex) => {
+      if (currentIds.has(ex.id)) return false;
+      if (preferUnseen && seenSet.has(ex.id)) return false;
+      return predicate(ex);
+    });
+  };
+
+  const searchTiers = (preferUnseen: boolean): GeneratedExerciseItem | null => {
+    // Tier 1: Exact zone + exact equipment
+    const t1 = pickCandidate(
+      (ex) =>
+        ex.zone.includes(canonicalZone) && ex.equipment === desiredEquipment,
+      preferUnseen
+    );
+    if (t1) return { exercise: t1, isAdjacentSupport: false };
+
+    // Tier 2: Exact zone + bodyweight fallback
+    if (desiredEquipment !== 'none') {
+      const t2 = pickCandidate(
+        (ex) => ex.zone.includes(canonicalZone) && ex.equipment === 'none',
+        preferUnseen
+      );
+      if (t2) return { exercise: t2, isAdjacentSupport: false };
+    }
+
+    // Tier 3: Adjacent zones + exact equipment
+    for (const adjZone of adjacentZoneIds) {
+      const t3 = pickCandidate(
+        (ex) => ex.zone.includes(adjZone) && ex.equipment === desiredEquipment,
+        preferUnseen
+      );
+      if (t3) return { exercise: t3, isAdjacentSupport: true };
+    }
+
+    // Tier 4: Adjacent zones + bodyweight fallback
+    if (desiredEquipment !== 'none') {
+      for (const adjZone of adjacentZoneIds) {
+        const t4 = pickCandidate(
+          (ex) => ex.zone.includes(adjZone) && ex.equipment === 'none',
+          preferUnseen
+        );
+        if (t4) return { exercise: t4, isAdjacentSupport: true };
+      }
+    }
+
+    // Tier 5: Any unused exercise in the same mode with compatible equipment
+    const t5 = pickCandidate(
+      (ex) => ex.equipment === desiredEquipment || ex.equipment === 'none',
+      preferUnseen
+    );
+    if (t5) return { exercise: t5, isAdjacentSupport: true };
+
+    // Tier 6: Any unused exercise in the same mode
+    const t6 = pickCandidate(() => true, preferUnseen);
+    if (t6) return { exercise: t6, isAdjacentSupport: true };
+
+    return null;
+  };
+
+  // Prefer an unseen candidate first; if exhausted, allow cycling through non-current candidates
+  const replacement = searchTiers(true) ?? searchTiers(false);
+  if (!replacement) return null;
+
+  const adjustedReplacement: GeneratedExerciseItem = {
+    ...replacement,
+    exercise: applyEnergyLevelToExercise(
+      replacement.exercise,
+      workout.mode,
+      workout.energyLevel
+    ),
+  };
+
+  const nextItems = workout.items.map((item, idx) =>
+    idx === index ? adjustedReplacement : item
+  );
+
+  const estimatedTotalSec = nextItems.reduce(
+    (sum, item, idx) =>
+      sum +
+      item.exercise.durationSec +
+      (idx < nextItems.length - 1 ? item.exercise.restSec : 0),
+    0
+  );
+
+  return {
+    ...workout,
+    items: nextItems,
+    estimatedTotalSec,
+  };
+}
+
+export function buildWorkoutFromFavorite(
+  favorite: FavoriteWorkout
+): GeneratedWorkout | null {
+  const canonicalZone = normalizeExerciseZone(favorite.zoneId);
+  const exerciseById = new Map(EXERCISES.map((ex) => [ex.id, ex]));
+
+  const items: GeneratedExerciseItem[] = [];
+  for (const exerciseId of favorite.exerciseIds) {
+    const baseExercise = exerciseById.get(exerciseId);
+    if (!baseExercise) continue;
+    const adjusted = applyEnergyLevelToExercise(
+      baseExercise,
+      favorite.mode,
+      favorite.energyLevel
+    );
+    items.push({
+      exercise: adjusted,
+      isAdjacentSupport: !baseExercise.zone.includes(canonicalZone),
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  const estimatedTotalSec = items.reduce(
+    (sum, item, idx) =>
+      sum +
+      item.exercise.durationSec +
+      (idx < items.length - 1 ? item.exercise.restSec : 0),
+    0
+  );
+
+  const baseTitle =
+    favorite.title.includes(' · ')
+      ? favorite.title.split(' · ')[0]
+      : favorite.zoneName;
+
+  return {
+    id: `fav-${favorite.id}`,
+    title: baseTitle,
+    zoneId: favorite.zoneId,
+    zoneName: favorite.zoneName,
+    mode: favorite.mode,
+    side: favorite.side,
+    durationMinutes: favorite.durationMinutes,
+    energyLevel: favorite.energyLevel,
+    equipment: favorite.equipment,
+    isScenario: false,
+    items,
+    estimatedTotalSec,
+  };
+}
+

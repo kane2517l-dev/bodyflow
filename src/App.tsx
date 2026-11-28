@@ -1,0 +1,512 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { AvatarSheet } from './components/AvatarSheet';
+import { BodyMap } from './components/BodyMap';
+import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
+import { Header } from './components/Header';
+import { HistorySheet } from './components/HistorySheet';
+import { ModeTabs } from './components/ModeTabs';
+import { QuickScenarios } from './components/QuickScenarios';
+import { SafetyCheckModal } from './components/SafetyCheckModal';
+import { SafetyWarningScreen } from './components/SafetyWarningScreen';
+import { SettingsSheet } from './components/SettingsSheet';
+import { WorkoutBottomSheet } from './components/WorkoutBottomSheet';
+import { WorkoutFinishScreen } from './components/WorkoutFinishScreen';
+import { WorkoutPlayer } from './components/WorkoutPlayer';
+import { WorkoutPreview } from './components/WorkoutPreview';
+import {
+  ALL_ZONES,
+  BodySide,
+  BodyZone,
+  EnergyLevel,
+  EquipmentId,
+  QuickScenario,
+  WorkoutMode,
+  getDefaultEnergyLevel,
+} from './types/workout';
+import {
+  FavoriteWorkout,
+  FeelingRating,
+  SavedWorkoutRecord,
+  buildFavoriteTitle,
+  calculateStreakDays,
+  findMatchingFavorite,
+  getLocalDayKey,
+  loadFavoriteWorkouts,
+  loadWorkoutHistory,
+  saveFavoriteWorkouts,
+  saveWorkoutHistory,
+} from './utils/storage';
+import {
+  GeneratedWorkout,
+  buildWorkoutFromFavorite,
+  generateWorkout,
+  replaceExerciseAtIndex,
+} from './utils/workoutGenerator';
+import { unlockAudio } from './utils/sound';
+import { speakRussian } from './utils/speech';
+import { useTheme } from './utils/theme';
+import { loadUserAvatar, saveUserAvatar } from './utils/avatar';
+
+type AppScreen = 'home' | 'preview' | 'player' | 'finish' | 'safety-warning';
+
+export default function App() {
+  const [screen, setScreen] = useState<AppScreen>('home');
+  const [mode, setMode] = useState<WorkoutMode>('sos');
+  const [side, setSide] = useState<BodySide>('front');
+  const [selectedZone, setSelectedZone] = useState<BodyZone | null>(null);
+  const [activeScenario, setActiveScenario] = useState<QuickScenario | null>(
+    null
+  );
+  const [durationMinutes, setDurationMinutes] = useState<number>(10);
+  const [energyLevel, setEnergyLevel] = useState<EnergyLevel>(() =>
+    getDefaultEnergyLevel('sos')
+  );
+  const [equipment, setEquipment] = useState<EquipmentId>('bodyweight');
+  const { preference: themePreference, systemTheme, setPreference: setThemePreference } =
+    useTheme();
+  const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isAvatarOpen, setIsAvatarOpen] = useState<boolean>(false);
+  const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
+  const [userAvatar, setUserAvatar] = useState<string | null>(() =>
+    loadUserAvatar()
+  );
+  const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
+    Record<number, string[]>
+  >({});
+  const [generatedWorkout, setGeneratedWorkout] =
+    useState<GeneratedWorkout | null>(null);
+  const [finishedRecordId, setFinishedRecordId] = useState<string | null>(null);
+  const [shouldSpeakFinish, setShouldSpeakFinish] = useState<boolean>(true);
+  const [workoutHistory, setWorkoutHistory] = useState<SavedWorkoutRecord[]>(
+    () => loadWorkoutHistory()
+  );
+  const [favorites, setFavorites] = useState<FavoriteWorkout[]>(() =>
+    loadFavoriteWorkouts()
+  );
+
+  const streakDays = useMemo(
+    () => calculateStreakDays(workoutHistory),
+    [workoutHistory]
+  );
+
+  const isCurrentWorkoutFavorite = useMemo(() => {
+    if (!generatedWorkout) return false;
+    return Boolean(
+      findMatchingFavorite(favorites, {
+        mode: generatedWorkout.mode,
+        energyLevel: generatedWorkout.energyLevel,
+        exerciseIds: generatedWorkout.items.map((item) => item.exercise.id),
+      })
+    );
+  }, [favorites, generatedWorkout]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (isSafetyModalOpen) {
+          setIsSafetyModalOpen(false);
+        } else {
+          setIsSheetOpen(false);
+          setIsHistoryOpen(false);
+          setIsSettingsOpen(false);
+          setIsAvatarOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSafetyModalOpen]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [screen]);
+
+  const handleModeChange = (nextMode: WorkoutMode) => {
+    setMode(nextMode);
+    setEnergyLevel(getDefaultEnergyLevel(nextMode));
+    if (activeScenario && activeScenario.mode !== nextMode) {
+      setActiveScenario(null);
+    }
+  };
+
+  const handleSelectZone = (zone: BodyZone) => {
+    setActiveScenario(null);
+    setSelectedZone(zone);
+    if (
+      durationMinutes !== 5 &&
+      durationMinutes !== 10 &&
+      durationMinutes !== 15
+    ) {
+      setDurationMinutes(10);
+    }
+    setIsSheetOpen(true);
+  };
+
+  const handleSelectScenario = (scenario: QuickScenario) => {
+    setMode(scenario.mode);
+    setEnergyLevel(getDefaultEnergyLevel(scenario.mode));
+    setSide(scenario.side);
+    const matchedZone =
+      ALL_ZONES.find((z) => z.id === scenario.zoneId) ?? null;
+    setSelectedZone(matchedZone);
+    setActiveScenario(scenario);
+    setDurationMinutes(scenario.durationMinutes);
+    setIsSheetOpen(true);
+  };
+
+  const runGenerationAndOpenPreview = (seed = 0) => {
+    const zoneId =
+      selectedZone?.id ?? activeScenario?.zoneId ?? 'lower-back';
+
+    const workout = generateWorkout({
+      zoneId,
+      mode,
+      side,
+      durationMinutes,
+      energyLevel,
+      equipment,
+      scenario: activeScenario,
+      variationSeed: seed,
+    });
+
+    setSwappedHistoryBySlot({});
+    setGeneratedWorkout(workout);
+    setIsSheetOpen(false);
+    setIsSafetyModalOpen(false);
+    setScreen('preview');
+  };
+
+  const handleBuildWorkout = () => {
+    if (mode === 'sos') {
+      setIsSheetOpen(false);
+      setIsSafetyModalOpen(true);
+      return;
+    }
+    runGenerationAndOpenPreview(0);
+  };
+
+  const handleHasRedFlags = () => {
+    setIsSafetyModalOpen(false);
+    setIsSheetOpen(false);
+    setScreen('safety-warning');
+  };
+
+  const handleConfirmSafe = () => {
+    runGenerationAndOpenPreview(0);
+  };
+
+  const handleReplaceExercise = (slotIndex: number) => {
+    if (!generatedWorkout) return;
+    const currentItem = generatedWorkout.items[slotIndex];
+    if (!currentItem) return;
+
+    const prevSeen = swappedHistoryBySlot[slotIndex] ?? [];
+    const nextSeen = prevSeen.includes(currentItem.exercise.id)
+      ? prevSeen
+      : [...prevSeen, currentItem.exercise.id];
+
+    const updated = replaceExerciseAtIndex(
+      generatedWorkout,
+      slotIndex,
+      nextSeen
+    );
+    if (!updated) return;
+
+    const replacementId = updated.items[slotIndex].exercise.id;
+    const resetCycle = nextSeen.includes(replacementId);
+
+    setSwappedHistoryBySlot((prev) => ({
+      ...prev,
+      [slotIndex]: resetCycle ? [currentItem.exercise.id] : nextSeen,
+    }));
+    setGeneratedWorkout(updated);
+  };
+
+  const handleStartWorkout = () => {
+    if (!generatedWorkout) return;
+    unlockAudio();
+    speakRussian('Начинаем');
+    setFinishedRecordId(null);
+    setScreen('player');
+  };
+
+  const handleWorkoutFinished = (
+    _workout: GeneratedWorkout,
+    speakFinish = true
+  ) => {
+    setShouldSpeakFinish(speakFinish);
+    setFinishedRecordId(null);
+    setScreen('finish');
+  };
+
+  const handleSelectFeeling = (feeling: FeelingRating) => {
+    if (!generatedWorkout) return;
+
+    const now = new Date();
+    const recordId =
+      finishedRecordId ?? `${generatedWorkout.id}-${now.getTime()}`;
+
+    if (!finishedRecordId) {
+      setFinishedRecordId(recordId);
+    }
+
+    setWorkoutHistory((prev) => {
+      const exists = prev.some((item) => item.id === recordId);
+      const nextHistory: SavedWorkoutRecord[] = exists
+        ? prev.map((item) =>
+            item.id === recordId ? { ...item, feeling } : item
+          )
+        : [
+            {
+              id: recordId,
+              dateISO: now.toISOString(),
+              dayKey: getLocalDayKey(now),
+              title: generatedWorkout.title,
+              zoneName: generatedWorkout.zoneName,
+              mode: generatedWorkout.mode,
+              durationMinutes: generatedWorkout.durationMinutes,
+              exerciseCount: generatedWorkout.items.length,
+              feeling,
+            },
+            ...prev,
+          ];
+
+      saveWorkoutHistory(nextHistory);
+      return nextHistory;
+    });
+  };
+
+  const handleToggleFavorite = () => {
+    if (!generatedWorkout) return;
+    const exerciseIds = generatedWorkout.items.map((item) => item.exercise.id);
+
+    setFavorites((prev) => {
+      const existing = findMatchingFavorite(prev, {
+        mode: generatedWorkout.mode,
+        energyLevel: generatedWorkout.energyLevel,
+        exerciseIds,
+      });
+
+      const nextFavorites: FavoriteWorkout[] = existing
+        ? prev.filter((item) => item.id !== existing.id)
+        : [
+            {
+              id: `fav-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              title: buildFavoriteTitle(
+                generatedWorkout.title,
+                generatedWorkout.mode
+              ),
+              zoneId: generatedWorkout.zoneId,
+              zoneName: generatedWorkout.zoneName,
+              mode: generatedWorkout.mode,
+              side: generatedWorkout.side,
+              energyLevel: generatedWorkout.energyLevel,
+              equipment: generatedWorkout.equipment,
+              durationMinutes: generatedWorkout.durationMinutes,
+              exerciseIds,
+              createdAtISO: new Date().toISOString(),
+            },
+            ...prev,
+          ];
+
+      saveFavoriteWorkouts(nextFavorites);
+      return nextFavorites;
+    });
+  };
+
+  const handleOpenFavorite = (favorite: FavoriteWorkout) => {
+    const built = buildWorkoutFromFavorite(favorite);
+    if (!built) return;
+
+    setMode(favorite.mode);
+    setSide(favorite.side);
+    setEnergyLevel(favorite.energyLevel);
+    setDurationMinutes(favorite.durationMinutes);
+    setEquipment(favorite.equipment);
+    setActiveScenario(null);
+    const matchedZone =
+      ALL_ZONES.find((z) => z.id === favorite.zoneId) ?? null;
+    setSelectedZone(matchedZone);
+    setSwappedHistoryBySlot({});
+    setGeneratedWorkout(built);
+    setIsSheetOpen(false);
+    setIsSafetyModalOpen(false);
+    setScreen('preview');
+  };
+
+  const handleDeleteFavorite = (favoriteId: string) => {
+    setFavorites((prev) => {
+      const nextFavorites = prev.filter((item) => item.id !== favoriteId);
+      saveFavoriteWorkouts(nextFavorites);
+      return nextFavorites;
+    });
+  };
+
+  const handleReturnHome = () => {
+    setFinishedRecordId(null);
+    setScreen('home');
+  };
+
+  return (
+    <div className="min-h-dvh bg-[var(--bf-bg-outer)] sm:py-6 sm:px-4 flex justify-center transition-colors duration-200">
+      <div className="w-full max-w-md min-h-dvh sm:min-h-0 bg-[var(--bf-bg-app)] dark:bg-slate-900 sm:rounded-[32px] sm:shadow-[0_12px_40px_rgba(15,23,42,0.08)] dark:sm:shadow-[0_16px_48px_rgba(0,0,0,0.45)] sm:border sm:border-slate-200/80 dark:sm:border-slate-800 flex flex-col overflow-x-clip relative transition-colors duration-200">
+        <AnimatePresence mode="wait">
+          {screen === 'home' && (
+            <div key="home" className="flex-1 flex flex-col">
+              <Header
+                mode={mode}
+                streakDays={streakDays}
+                avatarUrl={userAvatar}
+                onOpenHistory={() => setIsHistoryOpen(true)}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenAvatar={() => setIsAvatarOpen(true)}
+              />
+
+              <main className="flex-1 flex flex-col gap-4 pt-3.5 pb-6">
+                <div className="px-4">
+                  <ModeTabs mode={mode} onChange={handleModeChange} />
+                </div>
+
+                <div className="px-4">
+                  <BodyMap
+                    mode={mode}
+                    side={side}
+                    selectedZoneId={selectedZone?.id ?? null}
+                    onChangeSide={setSide}
+                    onSelectZone={handleSelectZone}
+                  />
+                </div>
+
+                <QuickScenarios
+                  activeScenarioId={activeScenario?.id ?? null}
+                  onSelectScenario={handleSelectScenario}
+                />
+
+                <FavoriteWorkoutsSection
+                  favorites={favorites}
+                  onOpenFavorite={handleOpenFavorite}
+                  onDeleteFavorite={handleDeleteFavorite}
+                />
+              </main>
+            </div>
+          )}
+
+          {screen === 'preview' && generatedWorkout && (
+            <WorkoutPreview
+              key="preview"
+              workout={generatedWorkout}
+              isFavorite={isCurrentWorkoutFavorite}
+              onBack={handleReturnHome}
+              onReplaceExercise={handleReplaceExercise}
+              onToggleFavorite={handleToggleFavorite}
+              onStartWorkout={handleStartWorkout}
+            />
+          )}
+
+          {screen === 'player' && generatedWorkout && (
+            <WorkoutPlayer
+              key="player"
+              workout={generatedWorkout}
+              onExit={handleReturnHome}
+              onComplete={handleWorkoutFinished}
+            />
+          )}
+
+          {screen === 'finish' && generatedWorkout && (
+            <WorkoutFinishScreen
+              key="finish"
+              workout={generatedWorkout}
+              streakDays={streakDays}
+              workoutHistory={workoutHistory}
+              isCurrentWorkoutSaved={Boolean(finishedRecordId)}
+              isFavorite={isCurrentWorkoutFavorite}
+              shouldSpeakFinish={shouldSpeakFinish}
+              onSelectFeeling={handleSelectFeeling}
+              onToggleFavorite={handleToggleFavorite}
+              onGoHome={handleReturnHome}
+            />
+          )}
+
+          {screen === 'safety-warning' && (
+            <div key="safety-warning" className="flex-1 flex flex-col">
+              <Header
+                mode={mode}
+                streakDays={streakDays}
+                avatarUrl={userAvatar}
+                onOpenHistory={() => setIsHistoryOpen(true)}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenAvatar={() => setIsAvatarOpen(true)}
+              />
+              <SafetyWarningScreen onReturnHome={handleReturnHome} />
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Selection Bottom Sheet */}
+        <WorkoutBottomSheet
+          isOpen={isSheetOpen}
+          mode={mode}
+          side={side}
+          selectedZone={selectedZone}
+          activeScenario={activeScenario}
+          durationMinutes={durationMinutes}
+          energyLevel={energyLevel}
+          equipment={equipment}
+          onSelectDuration={setDurationMinutes}
+          onSelectEnergyLevel={setEnergyLevel}
+          onSelectEquipment={setEquipment}
+          onBuildWorkout={handleBuildWorkout}
+          onClose={() => setIsSheetOpen(false)}
+        />
+
+        {/* SOS Red-Flags Safety Modal */}
+        <SafetyCheckModal
+          isOpen={isSafetyModalOpen}
+          onHasRedFlags={handleHasRedFlags}
+          onConfirmSafe={handleConfirmSafe}
+          onClose={() => setIsSafetyModalOpen(false)}
+        />
+
+        {/* History Bottom Sheet */}
+        <HistorySheet
+          isOpen={isHistoryOpen}
+          mode={mode}
+          streakDays={streakDays}
+          records={workoutHistory}
+          onClose={() => setIsHistoryOpen(false)}
+        />
+
+        {/* Settings & Theme Bottom Sheet */}
+        <SettingsSheet
+          isOpen={isSettingsOpen}
+          mode={mode}
+          preference={themePreference}
+          systemTheme={systemTheme}
+          onChangePreference={setThemePreference}
+          onClose={() => setIsSettingsOpen(false)}
+        />
+
+        {/* Personal Avatar Bottom Sheet */}
+        <AvatarSheet
+          isOpen={isAvatarOpen}
+          mode={mode}
+          currentAvatar={userAvatar}
+          onSaveAvatar={(nextAvatar) => {
+            setUserAvatar(nextAvatar);
+            saveUserAvatar(nextAvatar);
+            setIsAvatarOpen(false);
+          }}
+          onRemoveAvatar={() => {
+            setUserAvatar(null);
+            saveUserAvatar(null);
+            setIsAvatarOpen(false);
+          }}
+          onClose={() => setIsAvatarOpen(false)}
+        />
+      </div>
+    </div>
+  );
+}
