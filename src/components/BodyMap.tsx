@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { RotateCw } from 'lucide-react';
+import { ChevronRight, RotateCw, Sparkles } from 'lucide-react';
 import {
   BACK_ZONES,
   BodySide,
@@ -9,13 +9,19 @@ import {
   MODE_THEMES,
   WorkoutMode,
 } from '../types/workout';
+import {
+  formatLevelProgressText,
+  getSilhouetteLevelInfo,
+} from '../utils/silhouetteEvolution';
 
 interface BodyMapProps {
   mode: WorkoutMode;
   side: BodySide;
   selectedZoneId: string | null;
+  completedWorkouts: number;
   onChangeSide: (side: BodySide) => void;
   onSelectZone: (zone: BodyZone) => void;
+  onOpenAvatarEvolution: () => void;
 }
 
 interface ZoneSvgSpec {
@@ -330,13 +336,16 @@ export function BodyMap({
   mode,
   side,
   selectedZoneId,
+  completedWorkouts,
   onChangeSide,
   onSelectZone,
+  onOpenAvatarEvolution,
 }: BodyMapProps) {
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null);
   const theme = MODE_THEMES[mode];
   const zones = side === 'front' ? FRONT_ZONES : BACK_ZONES;
   const specs = side === 'front' ? FRONT_ZONE_SPECS : BACK_ZONE_SPECS;
+  const levelInfo = getSilhouetteLevelInfo(completedWorkouts);
 
   const activeZone =
     zones.find((z) => z.id === hoveredZoneId) ??
@@ -656,6 +665,49 @@ export function BodyMap({
           <RotateCw className="w-4 h-4" strokeWidth={2.1} />
         </button>
       </div>
+
+      {/* Clickable Slim Evolution Progress Strip -> Opens "Мой аватар" Modal */}
+      <button
+        type="button"
+        onClick={onOpenAvatarEvolution}
+        className="mt-2.5 pt-2.5 w-full text-left border-t border-slate-100 dark:border-slate-700/70 group rounded-b-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+        aria-label={`${formatLevelProgressText(levelInfo)}. Открыть окно «Мой аватар»`}
+      >
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Sparkles
+              className="w-3.5 h-3.5 shrink-0"
+              style={{ color: theme.hex }}
+              strokeWidth={2.3}
+            />
+            <span className="text-[12px] font-bold text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white truncate tabular-nums transition-colors">
+              {formatLevelProgressText(levelInfo)}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-0.5 text-[11px] font-bold shrink-0 text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
+            <span className="tabular-nums" style={{ color: activeTextColor }}>
+              {levelInfo.progressPercent}%
+            </span>
+            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.2} />
+          </span>
+        </div>
+
+        <div
+          className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-700/80 overflow-hidden"
+          role="progressbar"
+          aria-valuenow={levelInfo.progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full rounded-full transition-all duration-500 ease-out"
+            style={{
+              width: `${levelInfo.progressPercent}%`,
+              backgroundColor: theme.hex,
+            }}
+          />
+        </div>
+      </button>
     </section>
   );
 }

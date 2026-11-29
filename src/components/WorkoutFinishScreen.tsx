@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import confetti from 'canvas-confetti';
 import {
   BarChart3,
   Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Flame,
   Heart,
@@ -11,6 +13,8 @@ import {
   MapPin,
   Quote,
   Share2,
+  Sparkles,
+  Trophy,
 } from 'lucide-react';
 import {
   Bar,
@@ -43,6 +47,13 @@ import {
   pluralizeDays,
 } from '../utils/storage';
 
+import { AchievementStatus } from '../utils/achievements';
+import { SilhouetteLevelInfo } from '../utils/silhouetteEvolution';
+import {
+  AchievementGlyph,
+  getAchievementAccentStyle,
+} from './AchievementsView';
+
 interface WorkoutFinishScreenProps {
   workout: GeneratedWorkout;
   streakDays: number;
@@ -50,8 +61,12 @@ interface WorkoutFinishScreenProps {
   isCurrentWorkoutSaved: boolean;
   isFavorite: boolean;
   shouldSpeakFinish?: boolean;
+  newlyUnlockedAchievements: AchievementStatus[];
+  leveledUpTo: SilhouetteLevelInfo | null;
   onSelectFeeling: (feeling: FeelingRating) => void;
   onToggleFavorite: () => void;
+  onOpenAchievements: () => void;
+  onOpenAvatarEvolution: () => void;
   onGoHome: () => void;
 }
 
@@ -102,8 +117,12 @@ export function WorkoutFinishScreen({
   isCurrentWorkoutSaved,
   isFavorite,
   shouldSpeakFinish = true,
+  newlyUnlockedAchievements,
+  leveledUpTo,
   onSelectFeeling,
   onToggleFavorite,
+  onOpenAchievements,
+  onOpenAvatarEvolution,
   onGoHome,
 }: WorkoutFinishScreenProps) {
   const [selectedFeeling, setSelectedFeeling] = useState<FeelingRating | null>(
@@ -179,13 +198,78 @@ export function WorkoutFinishScreen({
     if (shouldSpeakFinish) {
       speakRussian('Тренировка завершена. Отличная работа!');
     }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const palette =
+      workout.mode === 'sos'
+        ? ['#F97316', '#FB923C', '#FDBA74', '#FDE047', '#FFFFFF']
+        : workout.mode === 'stretch'
+          ? ['#10B981', '#34D399', '#6EE7B7', '#38BDF8', '#FFFFFF']
+          : ['#2563EB', '#60A5FA', '#93C5FD', '#818CF8', '#FFFFFF'];
+
+    let sideBurstTimer: number | null = null;
+
+    if (!prefersReducedMotion) {
+      try {
+        void confetti({
+          particleCount: 55,
+          spread: 68,
+          startVelocity: 36,
+          origin: { x: 0.5, y: 0.36 },
+          colors: palette,
+          disableForReducedMotion: true,
+          zIndex: 60,
+        });
+
+        sideBurstTimer = window.setTimeout(() => {
+          try {
+            void confetti({
+              particleCount: 28,
+              angle: 60,
+              spread: 52,
+              startVelocity: 32,
+              origin: { x: 0.08, y: 0.62 },
+              colors: palette,
+              disableForReducedMotion: true,
+              zIndex: 60,
+            });
+            void confetti({
+              particleCount: 28,
+              angle: 120,
+              spread: 52,
+              startVelocity: 32,
+              origin: { x: 0.92, y: 0.62 },
+              colors: palette,
+              disableForReducedMotion: true,
+              zIndex: 60,
+            });
+          } catch {
+            // Ignore canvas errors in restricted environments
+          }
+        }, 220);
+      } catch {
+        // Ignore canvas errors in restricted environments
+      }
+    }
+
     return () => {
       stopSpeech();
+      if (sideBurstTimer !== null) {
+        window.clearTimeout(sideBurstTimer);
+      }
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      try {
+        confetti.reset();
+      } catch {
+        // Ignore cleanup errors
+      }
     };
-  }, [shouldSpeakFinish]);
+  }, [shouldSpeakFinish, workout.mode]);
 
   const handleChooseFeeling = (feeling: FeelingRating) => {
     triggerLightHaptic();
@@ -288,6 +372,39 @@ export function WorkoutFinishScreen({
           <h1 className="text-[24px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight mb-4">
             Отличная работа!
           </h1>
+
+          {/* Level-Up Celebration Badge */}
+          {leveledUpTo && (
+            <motion.button
+              type="button"
+              onClick={onOpenAvatarEvolution}
+              initial={{ opacity: 0, scale: 0.9, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{
+                type: 'spring',
+                stiffness: 380,
+                damping: 22,
+                delay: 0.12,
+              }}
+              aria-live="polite"
+              className="w-full mb-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white px-4 py-3 shadow-[0_8px_24px_rgba(249,115,22,0.3)] flex items-center justify-between gap-2.5 text-left active:scale-[0.985] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5 text-white" strokeWidth={2.3} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-extrabold leading-tight tracking-tight">
+                    Новый уровень разблокирован!
+                  </p>
+                  <p className="text-[12px] font-semibold text-white/90 leading-snug mt-0.5">
+                    Уровень {leveledUpTo.level}: {leveledUpTo.title} · Посмотреть аватар
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-white/90 shrink-0" strokeWidth={2.4} />
+            </motion.button>
+          )}
 
           {/* Brief summary: Zone + Duration */}
           <div className="grid grid-cols-2 gap-2.5 text-left">
@@ -434,6 +551,68 @@ export function WorkoutFinishScreen({
             </motion.div>
           )}
         </section>
+
+        {/* Newly Unlocked Achievements Celebration */}
+        {newlyUnlockedAchievements.length > 0 && (
+          <motion.section
+            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            aria-labelledby="unlocked-achievements-heading"
+            className="bg-white dark:bg-slate-800/90 rounded-[26px] border border-amber-200/85 dark:border-amber-500/35 shadow-[0_4px_20px_rgba(245,158,11,0.08)] p-4.5 sm:p-5"
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-amber-100/90 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4" strokeWidth={2.2} />
+                </span>
+                <h2
+                  id="unlocked-achievements-heading"
+                  className="text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight"
+                >
+                  {newlyUnlockedAchievements.length === 1
+                    ? 'Новая ачивка!'
+                    : `Новые ачивки (${newlyUnlockedAchievements.length})`}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenAchievements}
+                className="inline-flex items-center gap-0.5 text-[12px] font-bold text-amber-600 dark:text-amber-400 hover:underline shrink-0"
+              >
+                <span>Все ачивки</span>
+                <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+              </button>
+            </div>
+
+            <ul className="space-y-2">
+              {newlyUnlockedAchievements.map((item) => {
+                const style = getAchievementAccentStyle(item.accent);
+                return (
+                  <li
+                    key={item.id}
+                    className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 p-3"
+                  >
+                    <span
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.iconBg} ${style.iconText}`}
+                    >
+                      <AchievementGlyph icon={item.icon} className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                        {item.title}
+                      </p>
+                      <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                        {item.description}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.section>
+        )}
 
         {/* Weekly Activity Chart (Last 7 Days) */}
         <section

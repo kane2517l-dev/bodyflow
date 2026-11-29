@@ -1,11 +1,15 @@
-import { Flame, History, Settings, User } from 'lucide-react';
+import { Flame, History, Settings, Sparkles, User } from 'lucide-react';
 import { MODE_THEMES, WorkoutMode } from '../types/workout';
+import { SilhouetteLevelNumber } from '../utils/silhouetteEvolution';
 
 interface HeaderProps {
   mode: WorkoutMode;
   streakDays: number;
   avatarUrl: string | null;
+  avatarLevel: SilhouetteLevelNumber;
+  onOpenAvatarEvolution: () => void;
   onOpenHistory: () => void;
+  onOpenAchievements: () => void;
   onOpenSettings: () => void;
   onOpenAvatar: () => void;
 }
@@ -14,16 +18,25 @@ export function Header({
   mode,
   streakDays,
   avatarUrl,
+  avatarLevel,
+  onOpenAvatarEvolution,
   onOpenHistory,
+  onOpenAchievements,
   onOpenSettings,
   onOpenAvatar,
 }: HeaderProps) {
   const theme = MODE_THEMES[mode];
+  const modeAccentText =
+    mode === 'sos'
+      ? 'var(--bf-sos-text)'
+      : mode === 'stretch'
+        ? 'var(--bf-stretch-text)'
+        : 'var(--bf-fitness-text)';
 
   return (
-    <header className="sticky top-0 z-20 h-14 px-3.5 sm:px-4 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 transition-colors">
-      <div className="flex items-center whitespace-nowrap shrink-0">
-        <span className="text-[19px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
+    <header className="sticky top-0 z-20 h-14 px-2.5 sm:px-3.5 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-1.5 transition-colors">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <span className="text-[17px] sm:text-[18px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0">
           Body
           <span
             className="transition-colors duration-200"
@@ -32,37 +45,56 @@ export function Header({
             Flow
           </span>
         </span>
+
+        <button
+          type="button"
+          onClick={onOpenAvatarEvolution}
+          aria-label={`Мой аватар, уровень ${avatarLevel}`}
+          className="inline-flex items-center gap-1 h-8 px-2 sm:px-2.5 rounded-xl text-[11px] sm:text-[12px] font-bold border shadow-[0_1px_3px_rgba(15,23,42,0.05)] hover:brightness-95 dark:hover:brightness-110 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          style={{
+            backgroundColor: theme.hexSoftBg,
+            borderColor: theme.hexLight,
+            color: modeAccentText,
+          }}
+        >
+          <Sparkles
+            className="w-3.5 h-3.5 shrink-0"
+            style={{ color: theme.hex }}
+            strokeWidth={2.3}
+          />
+          <span className="tabular-nums">Мой аватар • Ур. {avatarLevel}</span>
+        </button>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
-        <div
-          className="flex items-center gap-1 px-1.5 h-9 rounded-xl text-slate-700 dark:text-slate-200"
-          aria-label={`Серия дней: ${streakDays}`}
-          title={`Серия: ${streakDays} дней`}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenAchievements}
+          className="flex items-center gap-0.5 px-1.5 h-8 sm:h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 active:scale-[0.96] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          aria-label={`Серия дней: ${streakDays}. Открыть ачивки`}
+          title={`Серия: ${streakDays} дней · Ачивки`}
         >
           <Flame
-            className={`w-[17px] h-[17px] transition-colors ${
+            className={`w-[16px] h-[16px] transition-colors ${
               streakDays > 0
                 ? 'text-orange-500 fill-orange-500'
                 : 'text-slate-400 dark:text-slate-500'
             }`}
             strokeWidth={2.1}
           />
-          <span className="text-[13.5px] font-bold tabular-nums text-slate-800 dark:text-slate-100">
+          <span className="text-[12.5px] sm:text-[13px] font-bold tabular-nums text-slate-800 dark:text-slate-100">
             {streakDays}
           </span>
-        </div>
+        </button>
 
         <button
           type="button"
           onClick={onOpenHistory}
-          className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl text-[12.5px] sm:text-[13px] font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 dark:hover:bg-slate-700/80 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          aria-label="История тренировок"
+          title="История тренировок"
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-[0.97] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
-          <History
-            className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0"
-            strokeWidth={2}
-          />
-          <span>История</span>
+          <History className="w-[16px] h-[16px]" strokeWidth={2} />
         </button>
 
         <button
@@ -70,28 +102,28 @@ export function Header({
           onClick={onOpenSettings}
           aria-label="Настройки и тема"
           title="Настройки и тема"
-          className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-[0.97] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-[0.97] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
-          <Settings className="w-[17px] h-[17px]" strokeWidth={2} />
+          <Settings className="w-[16px] h-[16px]" strokeWidth={2} />
         </button>
 
         <button
           type="button"
           onClick={onOpenAvatar}
-          aria-label={avatarUrl ? 'Изменить аватар' : 'Добавить аватар'}
-          title={avatarUrl ? 'Изменить аватар' : 'Добавить аватар'}
-          className="w-9 h-9 rounded-full overflow-hidden inline-flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-[0_1px_3px_rgba(15,23,42,0.08)] hover:border-slate-300 dark:hover:border-slate-500 active:scale-[0.95] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
+          aria-label={avatarUrl ? 'Изменить фото профиля' : 'Добавить фото профиля'}
+          title={avatarUrl ? 'Изменить фото профиля' : 'Добавить фото профиля'}
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden inline-flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-[0_1px_3px_rgba(15,23,42,0.08)] hover:border-slate-300 dark:hover:border-slate-500 active:scale-[0.95] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
           style={avatarUrl ? { borderColor: theme.hex } : undefined}
         >
           {avatarUrl ? (
             <img
               src={avatarUrl}
-              alt="Аватар пользователя"
+              alt="Фото профиля"
               className="w-full h-full object-cover"
             />
           ) : (
             <User
-              className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400"
+              className="w-[16px] h-[16px] text-slate-500 dark:text-slate-400"
               strokeWidth={2.1}
             />
           )}

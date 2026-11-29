@@ -2,6 +2,7 @@ import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
+  Heart,
   Mic,
   MicOff,
   Music,
@@ -19,6 +20,7 @@ import {
   playCountdownBeep,
   playPhaseChangeBeep,
   playWorkoutCompleteChime,
+  triggerLightHaptic,
   unlockAudio,
 } from '../utils/sound';
 import { speakRussian, stopSpeech, warmUpSpeech } from '../utils/speech';
@@ -48,6 +50,8 @@ export function getStoredMusicEnabled(): boolean {
 interface WorkoutPlayerProps {
   workout: GeneratedWorkout;
   bgAudioRef?: RefObject<HTMLAudioElement | null>;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   onExit: () => void;
   onComplete: (workout: GeneratedWorkout, shouldSpeakFinish?: boolean) => void;
 }
@@ -77,6 +81,8 @@ function formatTime(totalSeconds: number): string {
 export function WorkoutPlayer({
   workout,
   bgAudioRef,
+  isFavorite,
+  onToggleFavorite,
   onExit,
   onComplete,
 }: WorkoutPlayerProps) {
@@ -205,6 +211,32 @@ export function WorkoutPlayer({
       audio.pause();
     }
   }, [isPaused, isExitConfirmOpen, isMusicEnabled, phase]);
+
+  // Pause workout timer and stop background music when page becomes hidden
+  useEffect(() => {
+    if (typeof document === 'undefined' || phase === 'completed') return;
+
+    const pauseOnHide = () => {
+      setIsPaused(true);
+      audioRef.current?.pause();
+      videoRef.current?.pause();
+      stopSpeech();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        pauseOnHide();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', pauseOnHide);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', pauseOnHide);
+    };
+  }, [phase, audioRef]);
 
   // Keep screen awake during active workout via Screen Wake Lock API
   const isWakeLockActive = phase !== 'completed' && !isPaused;
@@ -686,23 +718,52 @@ export function WorkoutPlayer({
         />
       )}
 
-      {/* 1. Top Bar: Close, Exercise Progress + Bar, Music, Voice, Mute */}
-      <header className="sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
+      {/* 1. Top Bar: Close, Favorite, Exercise Progress + Bar, Music, Voice, Mute */}
+      <header className="sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-3 sm:px-4 pt-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
         <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-2.5">
-          <button
-            type="button"
-            onClick={() => setIsExitConfirmOpen(true)}
-            aria-label="Закрыть плеер"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          >
-            <X className="w-5 h-5" strokeWidth={2.2} />
-          </button>
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsExitConfirmOpen(true)}
+              aria-label="Закрыть плеер"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <X className="w-[18px] h-[18px]" strokeWidth={2.2} />
+            </button>
 
-          <div className="flex-1 text-center min-w-0 px-1">
-            <p className="text-[13px] font-extrabold text-slate-900 dark:text-slate-50 tabular-nums">
+            <button
+              type="button"
+              onClick={() => {
+                triggerLightHaptic();
+                onToggleFavorite();
+              }}
+              aria-label={
+                isFavorite
+                  ? 'Убрать комплекс из избранного'
+                  : 'Добавить комплекс в избранное'
+              }
+              aria-pressed={isFavorite}
+              title={isFavorite ? 'В избранном' : 'В избранное'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 ${
+                isFavorite
+                  ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-500'
+                  : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-300 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
+            >
+              <Heart
+                className={`w-[16px] h-[16px] sm:w-[17px] sm:h-[17px] transition-transform ${
+                  isFavorite ? 'fill-rose-500 text-rose-500 scale-105' : ''
+                }`}
+                strokeWidth={2.2}
+              />
+            </button>
+          </div>
+
+          <div className="flex-1 text-center min-w-0 px-0.5">
+            <p className="text-[12.5px] sm:text-[13px] font-extrabold text-slate-900 dark:text-slate-50 tabular-nums truncate">
               Упражнение {exerciseIndex + 1} из {totalExercises}
             </p>
-            <p className="text-[11.5px] font-semibold text-slate-400 dark:text-slate-400 truncate">
+            <p className="text-[11px] sm:text-[11.5px] font-semibold text-slate-400 dark:text-slate-400 truncate">
               {phase === 'rest' ? 'Отдых' : workout.title}
             </p>
           </div>
@@ -722,14 +783,14 @@ export function WorkoutPlayer({
                   ? 'Фоновая музыка включена'
                   : 'Фоновая музыка выключена'
               }
-              className={`relative w-9 h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                 !isMusicEnabled
                   ? 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/70 text-slate-400 dark:text-slate-500'
                   : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
               }`}
             >
               <Music
-                className={`w-[17px] h-[17px] transition-opacity ${
+                className={`w-[16px] h-[16px] sm:w-[17px] sm:h-[17px] transition-opacity ${
                   isMusicEnabled ? 'opacity-100' : 'opacity-45'
                 }`}
                 strokeWidth={2.2}
@@ -737,7 +798,7 @@ export function WorkoutPlayer({
               {!isMusicEnabled && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute w-[20px] h-[1.8px] bg-current rounded-full -rotate-45 opacity-80"
+                  className="pointer-events-none absolute w-[18px] sm:w-[20px] h-[1.8px] bg-current rounded-full -rotate-45 opacity-80"
                 />
               )}
             </button>
@@ -756,16 +817,16 @@ export function WorkoutPlayer({
                   ? 'Голосовой помощник включён'
                   : 'Голосовой помощник выключен'
               }
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                 !isVoiceEnabled || isMuted
                   ? 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/70 text-slate-400 dark:text-slate-500'
                   : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
               }`}
             >
               {isVoiceEnabled && !isMuted ? (
-                <Mic className="w-[17px] h-[17px]" strokeWidth={2.2} />
+                <Mic className="w-[16px] h-[16px] sm:w-[17px] sm:h-[17px]" strokeWidth={2.2} />
               ) : (
-                <MicOff className="w-[17px] h-[17px]" strokeWidth={2.2} />
+                <MicOff className="w-[16px] h-[16px] sm:w-[17px] sm:h-[17px]" strokeWidth={2.2} />
               )}
             </button>
 
@@ -775,16 +836,16 @@ export function WorkoutPlayer({
               aria-label={isMuted ? 'Включить звук' : 'Выключить звук'}
               aria-pressed={!isMuted}
               title={isMuted ? 'Включить звук' : 'Выключить звук'}
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
                 isMuted
                   ? 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/70 text-slate-400 dark:text-slate-500'
                   : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
               }`}
             >
               {isMuted ? (
-                <VolumeX className="w-[17px] h-[17px]" strokeWidth={2.2} />
+                <VolumeX className="w-[16px] h-[16px] sm:w-[17px] sm:h-[17px]" strokeWidth={2.2} />
               ) : (
-                <Volume2 className="w-[17px] h-[17px]" strokeWidth={2.2} />
+                <Volume2 className="w-[16px] h-[16px] sm:w-[17px] sm:h-[17px]" strokeWidth={2.2} />
               )}
             </button>
           </div>

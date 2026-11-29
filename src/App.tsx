@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
+import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
 import { AvatarSheet } from './components/AvatarSheet';
 import { BodyMap } from './components/BodyMap';
 import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
 import { Header } from './components/Header';
-import { HistorySheet } from './components/HistorySheet';
+import { HistorySheet, HistorySheetTab } from './components/HistorySheet';
 import { ModeTabs } from './components/ModeTabs';
 import { QuickScenarios } from './components/QuickScenarios';
 import { SafetyCheckModal } from './components/SafetyCheckModal';
@@ -51,6 +52,22 @@ import { unlockAudio } from './utils/sound';
 import { speakRussian } from './utils/speech';
 import { useTheme } from './utils/theme';
 import { loadUserAvatar, saveUserAvatar } from './utils/avatar';
+import {
+  StoredUnlockedAchievements,
+  evaluateAchievements,
+  loadStoredUnlockedAchievements,
+  saveStoredUnlockedAchievements,
+  syncUnlockedAchievements,
+} from './utils/achievements';
+import {
+  AvatarGender,
+  SilhouetteLevelInfo,
+  getSilhouetteLevelInfo,
+  loadAvatarGender,
+  loadCompletedWorkoutsCount,
+  saveAvatarGender,
+  saveCompletedWorkoutsCount,
+} from './utils/silhouetteEvolution';
 
 type AppScreen = 'home' | 'preview' | 'player' | 'finish' | 'safety-warning';
 
@@ -71,8 +88,12 @@ export default function App() {
     useTheme();
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [historyInitialTab, setHistoryInitialTab] =
+    useState<HistorySheetTab>('history');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isAvatarOpen, setIsAvatarOpen] = useState<boolean>(false);
+  const [isAvatarEvolutionOpen, setIsAvatarEvolutionOpen] =
+    useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
   const [userAvatar, setUserAvatar] = useState<string | null>(() =>
     loadUserAvatar()
@@ -88,6 +109,30 @@ export default function App() {
   const [workoutHistory, setWorkoutHistory] = useState<SavedWorkoutRecord[]>(
     () => loadWorkoutHistory()
   );
+  const [unlockedAchievements, setUnlockedAchievements] =
+    useState<StoredUnlockedAchievements>(() => {
+      const initialHistory = loadWorkoutHistory();
+      const stored = loadStoredUnlockedAchievements();
+      const { nextUnlocked, newlyUnlockedIds } = syncUnlockedAchievements(
+        initialHistory,
+        stored
+      );
+      if (newlyUnlockedIds.length > 0) {
+        saveStoredUnlockedAchievements(nextUnlocked);
+      }
+      return nextUnlocked;
+    });
+  const [newlyUnlockedAchievementIds, setNewlyUnlockedAchievementIds] =
+    useState<string[]>([]);
+  const [completedWorkoutsCount, setCompletedWorkoutsCount] = useState<number>(
+    () => loadCompletedWorkoutsCount()
+  );
+  const [avatarGender, setAvatarGender] = useState<AvatarGender>(() =>
+    loadAvatarGender()
+  );
+  const [leveledUpTo, setLeveledUpTo] = useState<SilhouetteLevelInfo | null>(
+    null
+  );
   const [favorites, setFavorites] = useState<FavoriteWorkout[]>(() =>
     loadFavoriteWorkouts()
   );
@@ -95,6 +140,29 @@ export default function App() {
   const streakDays = useMemo(
     () => calculateStreakDays(workoutHistory),
     [workoutHistory]
+  );
+
+  const achievements = useMemo(
+    () => evaluateAchievements(workoutHistory, unlockedAchievements),
+    [workoutHistory, unlockedAchievements]
+  );
+
+  const newlyUnlockedAchievements = useMemo(
+    () =>
+      achievements.filter((item) =>
+        newlyUnlockedAchievementIds.includes(item.id)
+      ),
+    [achievements, newlyUnlockedAchievementIds]
+  );
+
+  const openHistorySheet = (tab: HistorySheetTab = 'history') => {
+    setHistoryInitialTab(tab);
+    setIsHistoryOpen(true);
+  };
+
+  const currentAvatarLevel = useMemo(
+    () => getSilhouetteLevelInfo(completedWorkoutsCount).level,
+    [completedWorkoutsCount]
   );
 
   const isCurrentWorkoutFavorite = useMemo(() => {
@@ -118,6 +186,7 @@ export default function App() {
           setIsHistoryOpen(false);
           setIsSettingsOpen(false);
           setIsAvatarOpen(false);
+          setIsAvatarEvolutionOpen(false);
         }
       }
     };
@@ -240,6 +309,8 @@ export default function App() {
       bgAudioRef.current.play().catch(() => {});
     }
     setFinishedRecordId(null);
+    setNewlyUnlockedAchievementIds([]);
+    setLeveledUpTo(null);
     setScreen('player');
   };
 
@@ -251,15 +322,30 @@ export default function App() {
       bgAudioRef.current.pause();
       bgAudioRef.current.currentTime = 0;
     }
+
+    const prevLevel = getSilhouetteLevelInfo(completedWorkoutsCount);
+    const nextCount = completedWorkoutsCount + 1;
+    saveCompletedWorkoutsCount(nextCount);
+    setCompletedWorkoutsCount(nextCount);
+    const nextLevel = getSilhouetteLevelInfo(nextCount);
+    setLeveledUpTo(nextLevel.level > prevLevel.level ? nextLevel : null);
+
     setShouldSpeakFinish(speakFinish);
     setFinishedRecordId(null);
+    setNewlyUnlockedAchievementIds([]);
     setScreen('finish');
+  };
+
+  const handleChangeAvatarGender = (nextGender: AvatarGender) => {
+    setAvatarGender(nextGender);
+    saveAvatarGender(nextGender);
   };
 
   const handleSelectFeeling = (feeling: FeelingRating) => {
     if (!generatedWorkout) return;
 
     const now = new Date();
+    const nowISO = now.toISOString();
     const recordId =
       finishedRecordId ?? `${generatedWorkout.id}-${now.getTime()}`;
 
@@ -267,30 +353,41 @@ export default function App() {
       setFinishedRecordId(recordId);
     }
 
-    setWorkoutHistory((prev) => {
-      const exists = prev.some((item) => item.id === recordId);
-      const nextHistory: SavedWorkoutRecord[] = exists
-        ? prev.map((item) =>
-            item.id === recordId ? { ...item, feeling } : item
-          )
-        : [
-            {
-              id: recordId,
-              dateISO: now.toISOString(),
-              dayKey: getLocalDayKey(now),
-              title: generatedWorkout.title,
-              zoneName: generatedWorkout.zoneName,
-              mode: generatedWorkout.mode,
-              durationMinutes: generatedWorkout.durationMinutes,
-              exerciseCount: generatedWorkout.items.length,
-              feeling,
-            },
-            ...prev,
-          ];
+    const exists = workoutHistory.some((item) => item.id === recordId);
+    const nextHistory: SavedWorkoutRecord[] = exists
+      ? workoutHistory.map((item) =>
+          item.id === recordId ? { ...item, feeling } : item
+        )
+      : [
+          {
+            id: recordId,
+            dateISO: nowISO,
+            dayKey: getLocalDayKey(now),
+            title: generatedWorkout.title,
+            zoneName: generatedWorkout.zoneName,
+            mode: generatedWorkout.mode,
+            durationMinutes: generatedWorkout.durationMinutes,
+            exerciseCount: generatedWorkout.items.length,
+            feeling,
+          },
+          ...workoutHistory,
+        ];
 
-      saveWorkoutHistory(nextHistory);
-      return nextHistory;
-    });
+    saveWorkoutHistory(nextHistory);
+    setWorkoutHistory(nextHistory);
+
+    const { nextUnlocked, newlyUnlockedIds } = syncUnlockedAchievements(
+      nextHistory,
+      unlockedAchievements,
+      nowISO
+    );
+    if (newlyUnlockedIds.length > 0) {
+      saveStoredUnlockedAchievements(nextUnlocked);
+      setUnlockedAchievements(nextUnlocked);
+      setNewlyUnlockedAchievementIds((prev) =>
+        Array.from(new Set([...prev, ...newlyUnlockedIds]))
+      );
+    }
   };
 
   const handleToggleFavorite = () => {
@@ -365,6 +462,8 @@ export default function App() {
       bgAudioRef.current.currentTime = 0;
     }
     setFinishedRecordId(null);
+    setNewlyUnlockedAchievementIds([]);
+    setLeveledUpTo(null);
     setScreen('home');
   };
 
@@ -385,7 +484,10 @@ export default function App() {
                 mode={mode}
                 streakDays={streakDays}
                 avatarUrl={userAvatar}
-                onOpenHistory={() => setIsHistoryOpen(true)}
+                avatarLevel={currentAvatarLevel}
+                onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
+                onOpenHistory={() => openHistorySheet('history')}
+                onOpenAchievements={() => openHistorySheet('achievements')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 onOpenAvatar={() => setIsAvatarOpen(true)}
               />
@@ -400,8 +502,10 @@ export default function App() {
                     mode={mode}
                     side={side}
                     selectedZoneId={selectedZone?.id ?? null}
+                    completedWorkouts={completedWorkoutsCount}
                     onChangeSide={setSide}
                     onSelectZone={handleSelectZone}
+                    onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
                   />
                 </div>
 
@@ -436,6 +540,8 @@ export default function App() {
               key="player"
               workout={generatedWorkout}
               bgAudioRef={bgAudioRef}
+              isFavorite={isCurrentWorkoutFavorite}
+              onToggleFavorite={handleToggleFavorite}
               onExit={handleReturnHome}
               onComplete={handleWorkoutFinished}
             />
@@ -450,8 +556,12 @@ export default function App() {
               isCurrentWorkoutSaved={Boolean(finishedRecordId)}
               isFavorite={isCurrentWorkoutFavorite}
               shouldSpeakFinish={shouldSpeakFinish}
+              newlyUnlockedAchievements={newlyUnlockedAchievements}
+              leveledUpTo={leveledUpTo}
               onSelectFeeling={handleSelectFeeling}
               onToggleFavorite={handleToggleFavorite}
+              onOpenAchievements={() => openHistorySheet('achievements')}
+              onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
               onGoHome={handleReturnHome}
             />
           )}
@@ -462,7 +572,10 @@ export default function App() {
                 mode={mode}
                 streakDays={streakDays}
                 avatarUrl={userAvatar}
-                onOpenHistory={() => setIsHistoryOpen(true)}
+                avatarLevel={currentAvatarLevel}
+                onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
+                onOpenHistory={() => openHistorySheet('history')}
+                onOpenAchievements={() => openHistorySheet('achievements')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 onOpenAvatar={() => setIsAvatarOpen(true)}
               />
@@ -496,13 +609,25 @@ export default function App() {
           onClose={() => setIsSafetyModalOpen(false)}
         />
 
-        {/* History Bottom Sheet */}
+        {/* History & Achievements Bottom Sheet */}
         <HistorySheet
           isOpen={isHistoryOpen}
           mode={mode}
           streakDays={streakDays}
           records={workoutHistory}
+          achievements={achievements}
+          initialTab={historyInitialTab}
           onClose={() => setIsHistoryOpen(false)}
+        />
+
+        {/* 3D Avatar Evolution Modal */}
+        <AvatarEvolutionModal
+          isOpen={isAvatarEvolutionOpen}
+          mode={mode}
+          gender={avatarGender}
+          completedWorkouts={completedWorkoutsCount}
+          onChangeGender={handleChangeAvatarGender}
+          onClose={() => setIsAvatarEvolutionOpen(false)}
         />
 
         {/* Settings & Theme Bottom Sheet */}
