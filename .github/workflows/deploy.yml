@@ -25,13 +25,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Install dependencies and build
-        run: npm ci && npm run build
+        run: npm install && npm run build
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
