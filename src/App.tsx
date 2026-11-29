@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AvatarSheet } from './components/AvatarSheet';
 import { BodyMap } from './components/BodyMap';
@@ -12,7 +12,11 @@ import { SafetyWarningScreen } from './components/SafetyWarningScreen';
 import { SettingsSheet } from './components/SettingsSheet';
 import { WorkoutBottomSheet } from './components/WorkoutBottomSheet';
 import { WorkoutFinishScreen } from './components/WorkoutFinishScreen';
-import { WorkoutPlayer } from './components/WorkoutPlayer';
+import {
+  BG_MUSIC_URL,
+  WorkoutPlayer,
+  getStoredMusicEnabled,
+} from './components/WorkoutPlayer';
 import { WorkoutPreview } from './components/WorkoutPreview';
 import {
   ALL_ZONES,
@@ -73,6 +77,7 @@ export default function App() {
   const [userAvatar, setUserAvatar] = useState<string | null>(() =>
     loadUserAvatar()
   );
+  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
   >({});
@@ -228,7 +233,12 @@ export default function App() {
   const handleStartWorkout = () => {
     if (!generatedWorkout) return;
     unlockAudio();
-    speakRussian('Начинаем');
+    speakRussian('Начинаем.');
+    if (getStoredMusicEnabled() && bgAudioRef.current) {
+      bgAudioRef.current.volume = 0.2;
+      bgAudioRef.current.currentTime = 0;
+      bgAudioRef.current.play().catch(() => {});
+    }
     setFinishedRecordId(null);
     setScreen('player');
   };
@@ -237,6 +247,10 @@ export default function App() {
     _workout: GeneratedWorkout,
     speakFinish = true
   ) => {
+    if (bgAudioRef.current) {
+      bgAudioRef.current.pause();
+      bgAudioRef.current.currentTime = 0;
+    }
     setShouldSpeakFinish(speakFinish);
     setFinishedRecordId(null);
     setScreen('finish');
@@ -346,6 +360,10 @@ export default function App() {
   };
 
   const handleReturnHome = () => {
+    if (bgAudioRef.current) {
+      bgAudioRef.current.pause();
+      bgAudioRef.current.currentTime = 0;
+    }
     setFinishedRecordId(null);
     setScreen('home');
   };
@@ -353,6 +371,13 @@ export default function App() {
   return (
     <div className="min-h-dvh bg-[var(--bf-bg-outer)] sm:py-6 sm:px-4 flex justify-center transition-colors duration-200">
       <div className="w-full max-w-md min-h-dvh sm:min-h-0 bg-[var(--bf-bg-app)] dark:bg-slate-900 sm:rounded-[32px] sm:shadow-[0_12px_40px_rgba(15,23,42,0.08)] dark:sm:shadow-[0_16px_48px_rgba(0,0,0,0.45)] sm:border sm:border-slate-200/80 dark:sm:border-slate-800 flex flex-col overflow-x-clip relative transition-colors duration-200">
+        <audio
+          ref={bgAudioRef}
+          src={BG_MUSIC_URL}
+          loop
+          preload="auto"
+          className="hidden"
+        />
         <AnimatePresence mode="wait">
           {screen === 'home' && (
             <div key="home" className="flex-1 flex flex-col">
@@ -410,6 +435,7 @@ export default function App() {
             <WorkoutPlayer
               key="player"
               workout={generatedWorkout}
+              bgAudioRef={bgAudioRef}
               onExit={handleReturnHome}
               onComplete={handleWorkoutFinished}
             />

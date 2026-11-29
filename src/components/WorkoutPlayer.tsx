@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -29,12 +29,25 @@ const CLOUDINARY_BASE_URL =
   'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto';
 const CLOUDINARY_VIDEO_URL =
   'https://res.cloudinary.com/esaxqubt/video/upload/q_auto';
-const BG_MUSIC_URL =
-  'https://res.cloudinary.com/esaxqubt/video/upload/q_auto/bg-music.mp3';
-const MUSIC_STORAGE_KEY = 'bodyflow_music_enabled';
+export const BG_MUSIC_URL =
+  'https://res.cloudinary.com/esaxqubt/video/upload/v1795949824/bg-music.mp3.mp3';
+export const MUSIC_STORAGE_KEY = 'bodyflow_music_enabled';
+
+export function getStoredMusicEnabled(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const saved = window.localStorage.getItem(MUSIC_STORAGE_KEY);
+    if (saved === 'false') return false;
+    if (saved === 'true') return true;
+  } catch {
+    // Ignore storage errors
+  }
+  return true;
+}
 
 interface WorkoutPlayerProps {
   workout: GeneratedWorkout;
+  bgAudioRef?: RefObject<HTMLAudioElement | null>;
   onExit: () => void;
   onComplete: (workout: GeneratedWorkout, shouldSpeakFinish?: boolean) => void;
 }
@@ -63,6 +76,7 @@ function formatTime(totalSeconds: number): string {
 
 export function WorkoutPlayer({
   workout,
+  bgAudioRef,
   onExit,
   onComplete,
 }: WorkoutPlayerProps) {
@@ -81,17 +95,9 @@ export function WorkoutPlayer({
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
-  const [isMusicEnabled, setIsMusicEnabled] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    try {
-      const saved = window.localStorage.getItem(MUSIC_STORAGE_KEY);
-      if (saved === 'false') return false;
-      if (saved === 'true') return true;
-    } catch {
-      // Ignore storage errors
-    }
-    return true;
-  });
+  const [isMusicEnabled, setIsMusicEnabled] = useState<boolean>(() =>
+    getStoredMusicEnabled()
+  );
   const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
   const [mediaStage, setMediaStage] = useState<'video' | 'image' | 'svg'>('video');
   const [restQuote, setRestQuote] = useState<string>(() => getRandomQuote());
@@ -99,7 +105,8 @@ export function WorkoutPlayer({
   const completedNotifiedRef = useRef(false);
   const initialMountHandledRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const localAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = bgAudioRef ?? localAudioRef;
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const isMutedRef = useRef(isMuted);
   isMutedRef.current = isMuted;
@@ -668,14 +675,16 @@ export function WorkoutPlayer({
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="flex-1 flex flex-col min-h-dvh sm:min-h-[740px] bg-[var(--bf-bg-app)] dark:bg-slate-900 relative transition-colors"
     >
-      {/* Background workout music */}
-      <audio
-        ref={audioRef}
-        src={BG_MUSIC_URL}
-        loop
-        preload="auto"
-        className="hidden"
-      />
+      {/* Background workout music (fallback if not provided by App) */}
+      {!bgAudioRef && (
+        <audio
+          ref={localAudioRef}
+          src={BG_MUSIC_URL}
+          loop
+          preload="auto"
+          className="hidden"
+        />
+      )}
 
       {/* 1. Top Bar: Close, Exercise Progress + Bar, Music, Voice, Mute */}
       <header className="sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
