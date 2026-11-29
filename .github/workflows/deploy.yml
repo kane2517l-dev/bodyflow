@@ -30,7 +30,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Install dependencies and build
-        run: npm install && npm run build
+        run: npm install --legacy-peer-deps && npm run build
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
