@@ -12,74 +12,134 @@ function getAudioContext(): AudioContext | null {
     if (!audioCtx) {
       audioCtx = new AudioContextClass();
     }
-    if (audioCtx.state === 'suspended') {
-      void audioCtx.resume();
-    }
     return audioCtx;
   } catch {
     return null;
   }
 }
 
-export function unlockAudio(): void {
-  getAudioContext();
-}
-
-function playTone(
-  frequency: number,
-  durationSec: number,
-  startOffsetSec = 0,
-  volume = 0.12,
-  type: OscillatorType = 'sine'
-): void {
+function withAudioContext(fn: (ctx: AudioContext) => void): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
   try {
-    const now = ctx.currentTime + startOffsetSec;
-    const oscillator = ctx.createOscillator();
-    const gainNode = ctx.createGain();
-
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, now);
-
-    gainNode.gain.setValueAtTime(0.0001, now);
-    gainNode.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    oscillator.connect(gainNode);
-    gainNode.connect(ctx.destination);
-
-    oscillator.start(now);
-    oscillator.stop(now + durationSec + 0.02);
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          try {
+            fn(ctx);
+          } catch {
+            // Ignore audio errors in restricted environments
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    fn(ctx);
   } catch {
     // Ignore audio errors in restricted environments
   }
 }
 
-/** Short pleasant countdown beep for the last 3 seconds (3, 2, 1) */
-export function playCountdownBeep(): void {
-  playTone(587.33, 0.11, 0, 0.11, 'sine'); // D5
+export function unlockAudio(): void {
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
 }
 
-/** Gentle two-note ascending chime on phase change (work <-> rest) */
+function scheduleTone(
+  ctx: AudioContext,
+  frequency: number,
+  durationSec: number,
+  startOffsetSec = 0,
+  volume = 0.12,
+  type: OscillatorType = 'sine',
+  attackSec = 0.012
+): void {
+  const now = ctx.currentTime + startOffsetSec;
+  const oscillator = ctx.createOscillator();
+  const gainNode = ctx.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+
+  gainNode.gain.setValueAtTime(0.0001, now);
+  gainNode.gain.exponentialRampToValueAtTime(volume, now + attackSec);
+  gainNode.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+  oscillator.connect(gainNode);
+  gainNode.connect(ctx.destination);
+
+  oscillator.start(now);
+  oscillator.stop(now + durationSec + 0.03);
+}
+
+/**
+ * Synthesizes a soft, crystalline wellness bell chime ("мягкий дзинь")
+ * by blending a warm sine fundamental with gentle decaying harmonic overtones.
+ */
+function scheduleBellChime(
+  ctx: AudioContext,
+  frequency: number,
+  durationSec: number,
+  startOffsetSec = 0,
+  volume = 0.13
+): void {
+  // Warm fundamental
+  scheduleTone(ctx, frequency, durationSec, startOffsetSec, volume, 'sine', 0.008);
+  // Subtle octave bell shimmer
+  scheduleTone(
+    ctx,
+    frequency * 2,
+    durationSec * 0.58,
+    startOffsetSec,
+    volume * 0.24,
+    'sine',
+    0.006
+  );
+  // Delicate crystalline upper harmonic
+  scheduleTone(
+    ctx,
+    frequency * 3,
+    durationSec * 0.32,
+    startOffsetSec,
+    volume * 0.07,
+    'sine',
+    0.005
+  );
+}
+
+/** Short pleasant countdown tick for the last 3 seconds (3, 2, 1) */
+export function playCountdownBeep(): void {
+  withAudioContext((ctx) => {
+    scheduleTone(ctx, 587.33, 0.11, 0, 0.09, 'sine', 0.01); // D5
+  });
+}
+
+/** Soft crystalline bell chime ("мягкий дзинь") on exercise and phase transitions */
 export function playPhaseChangeBeep(): void {
-  playTone(523.25, 0.14, 0, 0.12, 'triangle'); // C5
-  playTone(783.99, 0.24, 0.1, 0.13, 'sine'); // G5
+  withAudioContext((ctx) => {
+    scheduleBellChime(ctx, 659.25, 0.36, 0, 0.11); // E5
+    scheduleBellChime(ctx, 987.77, 0.54, 0.09, 0.12); // B5
+  });
 }
 
 let lastCompleteChimeAt = 0;
 
-/** Warm celebratory chime when the entire workout completes (deduplicated) */
+/** Warm celebratory bell arpeggio when the entire workout completes (deduplicated) */
 export function playWorkoutCompleteChime(): void {
   const nowMs = Date.now();
   if (nowMs - lastCompleteChimeAt < 1500) return;
   lastCompleteChimeAt = nowMs;
 
-  playTone(523.25, 0.18, 0, 0.11, 'sine'); // C5
-  playTone(659.25, 0.18, 0.11, 0.11, 'sine'); // E5
-  playTone(783.99, 0.24, 0.22, 0.12, 'sine'); // G5
-  playTone(1046.5, 0.42, 0.34, 0.13, 'sine'); // C6
+  withAudioContext((ctx) => {
+    scheduleBellChime(ctx, 523.25, 0.45, 0, 0.11); // C5
+    scheduleBellChime(ctx, 659.25, 0.48, 0.11, 0.11); // E5
+    scheduleBellChime(ctx, 783.99, 0.56, 0.22, 0.12); // G5
+    scheduleBellChime(ctx, 1046.5, 0.92, 0.34, 0.13); // C6
+  });
 }
 
 /** Safely trigger Vibration API haptic feedback if supported by the device */

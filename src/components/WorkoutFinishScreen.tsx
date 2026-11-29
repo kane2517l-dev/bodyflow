@@ -177,7 +177,7 @@ export function WorkoutFinishScreen({
     triggerCelebrationHaptic();
     playWorkoutCompleteChime();
     if (shouldSpeakFinish) {
-      speakRussian('Тренировка завершена! Отличная работа');
+      speakRussian('Тренировка завершена. Отличная работа!');
     }
     return () => {
       stopSpeech();

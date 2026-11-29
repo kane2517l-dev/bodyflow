@@ -44,6 +44,17 @@ export function warmUpSpeech(): void {
   }
 }
 
+const PREFERRED_VOICE_KEYWORDS = [
+  'natural',
+  'neural',
+  'online',
+  'google',
+  'svetlana',
+  'dmitry',
+  'milena',
+  'yuri',
+] as const;
+
 function pickRussianVoice(): SpeechSynthesisVoice | null {
   const voices = loadVoices();
   if (voices.length === 0) return null;
@@ -53,12 +64,14 @@ function pickRussianVoice(): SpeechSynthesisVoice | null {
   );
   if (ruVoices.length === 0) return null;
 
-  const preferred =
-    ruVoices.find((v) => /google|milena|yuri|katya|irina|pavel/i.test(v.name)) ??
-    ruVoices.find((v) => v.localService) ??
-    ruVoices[0];
+  for (const keyword of PREFERRED_VOICE_KEYWORDS) {
+    const match = ruVoices.find((voice) =>
+      voice.name.toLowerCase().includes(keyword)
+    );
+    if (match) return match;
+  }
 
-  return preferred ?? null;
+  return ruVoices[0] ?? null;
 }
 
 export function stopSpeech(): void {
@@ -90,7 +103,7 @@ export function speakRussian(
 
     const utterance = new SpeechSynthesisUtterance(trimmed);
     utterance.lang = 'ru-RU';
-    utterance.rate = options?.rate ?? 1.0;
+    utterance.rate = options?.rate ?? 0.95;
     utterance.pitch = options?.pitch ?? 1.0;
     utterance.volume = 1.0;
 

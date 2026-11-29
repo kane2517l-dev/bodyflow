@@ -4,6 +4,7 @@ import {
   Check,
   Mic,
   MicOff,
+  Music,
   Pause,
   Play,
   SkipBack,
@@ -28,6 +29,9 @@ const CLOUDINARY_BASE_URL =
   'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto';
 const CLOUDINARY_VIDEO_URL =
   'https://res.cloudinary.com/esaxqubt/video/upload/q_auto';
+const BG_MUSIC_URL =
+  'https://res.cloudinary.com/esaxqubt/video/upload/q_auto/bg-music.mp3';
+const MUSIC_STORAGE_KEY = 'bodyflow_music_enabled';
 
 interface WorkoutPlayerProps {
   workout: GeneratedWorkout;
@@ -77,6 +81,17 @@ export function WorkoutPlayer({
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
+  const [isMusicEnabled, setIsMusicEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = window.localStorage.getItem(MUSIC_STORAGE_KEY);
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {
+      // Ignore storage errors
+    }
+    return true;
+  });
   const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
   const [mediaStage, setMediaStage] = useState<'video' | 'image' | 'svg'>('video');
   const [restQuote, setRestQuote] = useState<string>(() => getRandomQuote());
@@ -84,6 +99,7 @@ export function WorkoutPlayer({
   const completedNotifiedRef = useRef(false);
   const initialMountHandledRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const isMutedRef = useRef(isMuted);
   isMutedRef.current = isMuted;
@@ -140,14 +156,48 @@ export function WorkoutPlayer({
         ? 'var(--bf-stretch-text)'
         : 'var(--bf-fitness-text)';
 
-  // Unlock Web Audio & warm up speech voices on mount, stop speech on unmount
+  // Unlock Web Audio & warm up speech voices on mount, stop speech & reset music on unmount
   useEffect(() => {
     unlockAudio();
     warmUpSpeech();
     return () => {
       stopSpeech();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
     };
   }, []);
+
+  // Persist background music preference
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(MUSIC_STORAGE_KEY, String(isMusicEnabled));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isMusicEnabled]);
+
+  // Synchronize background music playback with workout state
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.volume = 0.2;
+
+    if (phase === 'completed') {
+      audio.pause();
+      audio.currentTime = 0;
+      return;
+    }
+
+    if (!isPaused && !isExitConfirmOpen && isMusicEnabled) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  }, [isPaused, isExitConfirmOpen, isMusicEnabled, phase]);
 
   // Keep screen awake during active workout via Screen Wake Lock API
   const isWakeLockActive = phase !== 'completed' && !isPaused;
@@ -276,16 +326,16 @@ export function WorkoutPlayer({
     if (phase === 'work' && currentExercise) {
       const phrase =
         isFitness && currentSet > 1
-          ? `Подход ${currentSet}: ${currentExercise.name}`
-          : `Начинаем: ${currentExercise.name}`;
+          ? `Подход ${currentSet}. ${currentExercise.name}.`
+          : `Начинаем. ${currentExercise.name}.`;
       speak(phrase);
     } else if (phase === 'rest') {
       if (isFitness && restTarget === 'next-set' && currentExercise) {
-        speak(`Отдых. Следующий подход — ${currentExercise.name}`);
+        speak(`Отдых. Следующий подход — ${currentExercise.name}.`);
       } else if (nextItem) {
-        speak(`Отдых. Следующее упражнение — ${nextItem.exercise.name}`);
+        speak(`Отдых. Следующее упражнение — ${nextItem.exercise.name}.`);
       } else {
-        speak('Отдых');
+        speak('Отдых.');
       }
     }
   }, [
@@ -310,7 +360,7 @@ export function WorkoutPlayer({
       !isMuted &&
       isVoiceEnabled
     ) {
-      speak('Три, два, один');
+      speak('Три, два, один.');
     }
   }, [
     secondsLeft,
@@ -368,9 +418,8 @@ export function WorkoutPlayer({
       setPhaseTotalSeconds(restDuration);
       setSecondsLeft(restDuration);
     } else if (phase === 'rest') {
-      if (!isMutedRef.current) playPhaseChangeBeep();
-
       if (isFitness && restTarget === 'next-set') {
+        if (!isMutedRef.current) playPhaseChangeBeep();
         const fitnessRestDuration =
           currentExercise?.restSec ?? FITNESS_REST_SEC;
         setCurrentSet((prev) => prev + 1);
@@ -382,10 +431,12 @@ export function WorkoutPlayer({
 
       const nextIdx = exerciseIndex + 1;
       if (nextIdx >= totalExercises) {
+        if (!isMutedRef.current) playWorkoutCompleteChime();
         setPhase('completed');
         return;
       }
 
+      if (!isMutedRef.current) playPhaseChangeBeep();
       const nextDuration = workout.items[nextIdx].exercise.durationSec;
       setExerciseIndex(nextIdx);
       setCurrentSet(1);
@@ -426,7 +477,7 @@ export function WorkoutPlayer({
       isVoiceEnabledRef.current = true;
       setIsMuted(false);
       setIsVoiceEnabled(true);
-      speak('Голос включён');
+      speak('Голос включён.');
     }
   };
 
@@ -436,7 +487,25 @@ export function WorkoutPlayer({
     isVoiceEnabledRef.current = true;
     setIsMuted(false);
     setIsVoiceEnabled(true);
-    speak('Голос включён');
+    speak('Голос включён.');
+  };
+
+  const handleToggleMusic = () => {
+    unlockAudio();
+    const nextEnabled = !isMusicEnabled;
+    setIsMusicEnabled(nextEnabled);
+
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = 0.2;
+
+    if (nextEnabled) {
+      if (!isPaused && !isExitConfirmOpen && phase !== 'completed') {
+        audio.play().catch(() => {});
+      }
+    } else {
+      audio.pause();
+    }
   };
 
   const handleTogglePause = () => {
@@ -445,8 +514,13 @@ export function WorkoutPlayer({
     setIsPaused(nextPaused);
     if (nextPaused) {
       stopSpeech();
+      audioRef.current?.pause();
     } else {
-      speak('Начинаем');
+      speak('Начинаем.');
+      if (isMusicEnabled && audioRef.current) {
+        audioRef.current.volume = 0.2;
+        audioRef.current.play().catch(() => {});
+      }
     }
   };
 
@@ -483,6 +557,7 @@ export function WorkoutPlayer({
     unlockAudio();
 
     if (phase === 'rest') {
+      if (!isMutedRef.current) playPhaseChangeBeep();
       // Return to current exercise work phase
       const duration = currentExercise?.durationSec ?? 45;
       setPhase('work');
@@ -493,12 +568,14 @@ export function WorkoutPlayer({
     }
 
     if (isFitness && currentSet > 1) {
+      if (!isMutedRef.current) playPhaseChangeBeep();
       setCurrentSet((prev) => prev - 1);
       setIsPaused(false);
       return;
     }
 
     if (exerciseIndex > 0) {
+      if (!isMutedRef.current) playPhaseChangeBeep();
       const prevIdx = exerciseIndex - 1;
       const prevDuration = workout.items[prevIdx].exercise.durationSec;
       setExerciseIndex(prevIdx);
@@ -519,8 +596,8 @@ export function WorkoutPlayer({
     unlockAudio();
 
     if (phase === 'rest') {
-      if (!isMutedRef.current) playPhaseChangeBeep();
       if (isFitness && restTarget === 'next-set') {
+        if (!isMutedRef.current) playPhaseChangeBeep();
         setCurrentSet((prev) => prev + 1);
         setPhase('work');
         setIsPaused(false);
@@ -529,9 +606,11 @@ export function WorkoutPlayer({
 
       const nextIdx = exerciseIndex + 1;
       if (nextIdx >= totalExercises) {
+        if (!isMutedRef.current) playWorkoutCompleteChime();
         setPhase('completed');
         return;
       }
+      if (!isMutedRef.current) playPhaseChangeBeep();
       const nextDuration = workout.items[nextIdx].exercise.durationSec;
       setExerciseIndex(nextIdx);
       setCurrentSet(1);
@@ -589,14 +668,23 @@ export function WorkoutPlayer({
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="flex-1 flex flex-col min-h-dvh sm:min-h-[740px] bg-[var(--bf-bg-app)] dark:bg-slate-900 relative transition-colors"
     >
-      {/* 1. Top Bar: Close, Exercise Progress + Bar, Mute */}
-      <header className="sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-4 pt-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
+      {/* Background workout music */}
+      <audio
+        ref={audioRef}
+        src={BG_MUSIC_URL}
+        loop
+        preload="auto"
+        className="hidden"
+      />
+
+      {/* 1. Top Bar: Close, Exercise Progress + Bar, Music, Voice, Mute */}
+      <header className="sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-2.5">
           <button
             type="button"
             onClick={() => setIsExitConfirmOpen(true)}
             aria-label="Закрыть плеер"
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <X className="w-5 h-5" strokeWidth={2.2} />
           </button>
@@ -610,7 +698,41 @@ export function WorkoutPlayer({
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleMusic}
+              aria-label={
+                isMusicEnabled
+                  ? 'Выключить фоновую музыку'
+                  : 'Включить фоновую музыку'
+              }
+              aria-pressed={isMusicEnabled}
+              title={
+                isMusicEnabled
+                  ? 'Фоновая музыка включена'
+                  : 'Фоновая музыка выключена'
+              }
+              className={`relative w-9 h-9 rounded-xl border flex items-center justify-center active:scale-95 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+                !isMusicEnabled
+                  ? 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/70 text-slate-400 dark:text-slate-500'
+                  : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
+            >
+              <Music
+                className={`w-[17px] h-[17px] transition-opacity ${
+                  isMusicEnabled ? 'opacity-100' : 'opacity-45'
+                }`}
+                strokeWidth={2.2}
+              />
+              {!isMusicEnabled && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute w-[20px] h-[1.8px] bg-current rounded-full -rotate-45 opacity-80"
+                />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={handleToggleVoice}
@@ -1084,6 +1206,10 @@ export function WorkoutPlayer({
                 <button
                   type="button"
                   onClick={() => {
+                    if (audioRef.current) {
+                      audioRef.current.pause();
+                      audioRef.current.currentTime = 0;
+                    }
                     setIsExitConfirmOpen(false);
                     onExit();
                   }}
