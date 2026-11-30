@@ -159,7 +159,7 @@ export function getSilhouetteImageUrl(
   gender: AvatarGender,
   level: SilhouetteLevelNumber
 ): string {
-  return `${CLOUDINARY_AVATAR_BASE}/avatar-${gender}-${level}`;
+  return `${CLOUDINARY_AVATAR_BASE}/avatar-v2-${gender}-${level}`;
 }
 
 export function pluralizeWorkoutsCount(count: number): string {

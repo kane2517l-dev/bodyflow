@@ -367,11 +367,11 @@ export function BodyMap({
       {/* Top bar inside card: guidance / active zone + Front/Back switcher */}
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="min-w-0">
-          <p className="text-[11.5px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-1">
+          <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-1">
             {activeZone ? 'Выбранная зона' : 'Выберите зону на теле'}
           </p>
           <p
-            className="text-[13.5px] font-bold truncate transition-colors"
+            className="text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug transition-colors"
             style={{
               color: activeZone ? activeTextColor : 'var(--bf-text-primary)',
             }}
@@ -389,7 +389,7 @@ export function BodyMap({
             type="button"
             onClick={() => onChangeSide('front')}
             aria-pressed={side === 'front'}
-            className={`min-h-[34px] px-2.5 rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+            className={`px-2.5 py-1 min-h-[30px] rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
               side === 'front'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -401,7 +401,7 @@ export function BodyMap({
             type="button"
             onClick={() => onChangeSide('back')}
             aria-pressed={side === 'back'}
-            className={`min-h-[34px] px-2.5 rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+            className={`px-2.5 py-1 min-h-[30px] rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
               side === 'back'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -413,7 +413,7 @@ export function BodyMap({
       </div>
 
       {/* Interactive 2D SVG Canvas */}
-      <div className="relative flex items-center justify-center">
+      <div className="relative flex items-center justify-center pb-9">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={side}
@@ -654,12 +654,12 @@ export function BodyMap({
           </motion.div>
         </AnimatePresence>
 
-        {/* Quick flip button in bottom-right corner of canvas */}
+        {/* Quick flip button in dedicated bottom-right space below feet label */}
         <button
           type="button"
           onClick={() => onChangeSide(side === 'front' ? 'back' : 'front')}
           aria-label="Повернуть карту тела"
-          className="absolute bottom-1 right-0 w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.06)] flex items-center justify-center active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           title={side === 'front' ? 'Показать вид сзади' : 'Показать вид спереди'}
         >
           <RotateCw className="w-4 h-4" strokeWidth={2.1} />

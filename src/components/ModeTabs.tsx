@@ -14,7 +14,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
     <div
       role="tablist"
       aria-label="Режим тренировки"
-      className="bg-slate-200/75 dark:bg-slate-800/90 p-1 rounded-2xl flex items-center gap-1 transition-colors"
+      className="w-full bg-slate-200/75 dark:bg-slate-800/90 p-1 rounded-2xl flex items-center gap-1 overflow-hidden transition-colors"
     >
       {MODE_ORDER.map((modeId) => {
         const item = MODE_THEMES[modeId];
@@ -25,6 +25,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
             : modeId === 'stretch'
               ? 'var(--bf-stretch-text)'
               : 'var(--bf-fitness-text)';
+        const tabLabel = modeId === 'sos' ? 'Зажим (SOS)' : item.label;
 
         return (
           <button
@@ -33,9 +34,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(modeId)}
-            className={`relative min-h-[42px] px-2.5 rounded-xl text-[12.5px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900 ${
-              modeId === 'sos' ? 'flex-[1.45]' : 'flex-1'
-            } ${item.ringClass} ${
+            className={`relative flex-1 min-w-0 min-h-[40px] px-1.5 sm:px-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900 ${item.ringClass} ${
               isActive
                 ? 'text-slate-900 dark:text-slate-50'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -49,7 +48,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
               />
             )}
 
-            <span className="relative z-10 flex items-center gap-1.5">
+            <span className="relative z-10 flex items-center justify-center gap-1 sm:gap-1.5 min-w-0">
               {modeId === 'sos' && (
                 <Activity
                   className="w-3.5 h-3.5 shrink-0 transition-colors"
@@ -76,7 +75,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
                   color: isActive ? activeTextVar : undefined,
                 }}
               >
-                {item.label}
+                {tabLabel}
               </span>
             </span>
           </button>
