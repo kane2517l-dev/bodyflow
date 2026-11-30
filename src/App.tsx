@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
-import { AvatarSheet } from './components/AvatarSheet';
 import { BodyMap } from './components/BodyMap';
 import { DailyMotivation } from './components/DailyMotivation';
 import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
@@ -55,7 +54,12 @@ import {
 import { unlockAudio } from './utils/sound';
 import { speakRussian } from './utils/speech';
 import { useTheme } from './utils/theme';
-import { loadUserAvatar, saveUserAvatar } from './utils/avatar';
+import {
+  loadUserName,
+  loadUserPhoto,
+  saveUserName,
+  saveUserPhoto,
+} from './utils/avatar';
 import {
   StoredUnlockedAchievements,
   evaluateAchievements,
@@ -101,13 +105,13 @@ export default function App() {
   const [historyInitialTab, setHistoryInitialTab] =
     useState<HistorySheetTab>('history');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
-  const [isAvatarOpen, setIsAvatarOpen] = useState<boolean>(false);
   const [isAvatarEvolutionOpen, setIsAvatarEvolutionOpen] =
     useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
-  const [userAvatar, setUserAvatar] = useState<string | null>(() =>
-    loadUserAvatar()
+  const [userPhoto, setUserPhoto] = useState<string | null>(() =>
+    loadUserPhoto()
   );
+  const [userName, setUserName] = useState<string>(() => loadUserName());
   const [selectedMusicTrackId, setSelectedMusicTrackId] =
     useState<MusicTrackId>(() => loadSelectedMusicTrackId());
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -177,8 +181,8 @@ export default function App() {
     setIsHistoryOpen(true);
   };
 
-  const currentAvatarLevel = useMemo(
-    () => getSilhouetteLevelInfo(completedWorkoutsCount).level,
+  const currentAvatarLevelInfo = useMemo(
+    () => getSilhouetteLevelInfo(completedWorkoutsCount),
     [completedWorkoutsCount]
   );
 
@@ -191,7 +195,6 @@ export default function App() {
     isSheetOpen ||
     isHistoryOpen ||
     isSettingsOpen ||
-    isAvatarOpen ||
     isAvatarEvolutionOpen ||
     isSafetyModalOpen;
 
@@ -262,7 +265,6 @@ export default function App() {
           setIsSheetOpen(false);
           setIsHistoryOpen(false);
           setIsSettingsOpen(false);
-          setIsAvatarOpen(false);
           setIsAvatarEvolutionOpen(false);
         }
       }
@@ -567,13 +569,15 @@ export default function App() {
               <Header
                 mode={mode}
                 streakDays={streakDays}
-                avatarUrl={userAvatar}
-                avatarLevel={currentAvatarLevel}
-                onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
+                userPhoto={userPhoto}
+                userName={userName}
+                avatarGender={avatarGender}
+                avatarLevel={currentAvatarLevelInfo.level}
+                avatarProgressPercent={currentAvatarLevelInfo.progressPercent}
+                onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
                 onOpenHistory={() => openHistorySheet('history')}
                 onOpenAchievements={() => openHistorySheet('achievements')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
-                onOpenAvatar={() => setIsAvatarOpen(true)}
               />
 
               <main className="flex-1 flex flex-col gap-2.5 sm:gap-4 pt-2.5 sm:pt-3.5 pb-8 sm:pb-6">
@@ -590,11 +594,9 @@ export default function App() {
                     mode={mode}
                     side={side}
                     selectedZoneId={selectedZone?.id ?? null}
-                    completedWorkouts={completedWorkoutsCount}
                     zoneWorkoutCounts={zoneWorkoutCounts}
                     onChangeSide={setSide}
                     onSelectZone={handleSelectZone}
-                    onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
                   />
                 </div>
 
@@ -681,13 +683,15 @@ export default function App() {
               <Header
                 mode={mode}
                 streakDays={streakDays}
-                avatarUrl={userAvatar}
-                avatarLevel={currentAvatarLevel}
-                onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
+                userPhoto={userPhoto}
+                userName={userName}
+                avatarGender={avatarGender}
+                avatarLevel={currentAvatarLevelInfo.level}
+                avatarProgressPercent={currentAvatarLevelInfo.progressPercent}
+                onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
                 onOpenHistory={() => openHistorySheet('history')}
                 onOpenAchievements={() => openHistorySheet('achievements')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
-                onOpenAvatar={() => setIsAvatarOpen(true)}
               />
               <SafetyWarningScreen onReturnHome={handleReturnHome} />
             </div>
@@ -730,13 +734,23 @@ export default function App() {
           onClose={() => setIsHistoryOpen(false)}
         />
 
-        {/* 3D Avatar Evolution Modal */}
+        {/* Unified User Profile & 3D Avatar Evolution Modal */}
         <AvatarEvolutionModal
           isOpen={isAvatarEvolutionOpen}
           mode={mode}
           gender={avatarGender}
           completedWorkouts={completedWorkoutsCount}
+          userPhoto={userPhoto}
+          userName={userName}
           onChangeGender={handleChangeAvatarGender}
+          onChangeUserPhoto={(nextPhoto) => {
+            setUserPhoto(nextPhoto);
+            saveUserPhoto(nextPhoto);
+          }}
+          onChangeUserName={(nextName) => {
+            setUserName(nextName);
+            saveUserName(nextName);
+          }}
           onClose={() => setIsAvatarEvolutionOpen(false)}
         />
 
@@ -750,24 +764,6 @@ export default function App() {
           onChangePreference={setThemePreference}
           onChangeTrack={handleChangeMusicTrack}
           onClose={() => setIsSettingsOpen(false)}
-        />
-
-        {/* Personal Avatar Bottom Sheet */}
-        <AvatarSheet
-          isOpen={isAvatarOpen}
-          mode={mode}
-          currentAvatar={userAvatar}
-          onSaveAvatar={(nextAvatar) => {
-            setUserAvatar(nextAvatar);
-            saveUserAvatar(nextAvatar);
-            setIsAvatarOpen(false);
-          }}
-          onRemoveAvatar={() => {
-            setUserAvatar(null);
-            saveUserAvatar(null);
-            setIsAvatarOpen(false);
-          }}
-          onClose={() => setIsAvatarOpen(false)}
         />
       </div>
     </div>

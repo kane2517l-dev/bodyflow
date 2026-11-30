@@ -1,4 +1,6 @@
 export const USER_AVATAR_STORAGE_KEY = 'bodyflow_user_avatar';
+export const USER_PHOTO_STORAGE_KEY = 'bodyflow_user_photo';
+export const USER_NAME_STORAGE_KEY = 'bodyflow_user_name';
 
 export type AvatarStyle = 'character' | 'initials' | 'emblem';
 export type AvatarPattern = 'rings' | 'waves' | 'dots';
@@ -82,10 +84,12 @@ export interface GeneratedAvatarConfig {
   characterVariant: AvatarCharacterVariant;
 }
 
-export function loadUserAvatar(): string | null {
+export function loadUserPhoto(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(USER_AVATAR_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(USER_PHOTO_STORAGE_KEY) ??
+      window.localStorage.getItem(USER_AVATAR_STORAGE_KEY);
     if (!raw || !raw.startsWith('data:image/')) return null;
     return raw;
   } catch {
@@ -93,17 +97,61 @@ export function loadUserAvatar(): string | null {
   }
 }
 
-export function saveUserAvatar(dataUrl: string | null): void {
+export function saveUserPhoto(dataUrl: string | null): void {
   if (typeof window === 'undefined') return;
   try {
     if (!dataUrl) {
+      window.localStorage.removeItem(USER_PHOTO_STORAGE_KEY);
       window.localStorage.removeItem(USER_AVATAR_STORAGE_KEY);
     } else {
-      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, dataUrl);
+      window.localStorage.setItem(USER_PHOTO_STORAGE_KEY, dataUrl);
     }
   } catch {
     // Ignore storage quota or private mode errors
   }
+}
+
+export function loadUserName(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(USER_NAME_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveUserName(name: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!name.trim()) {
+      window.localStorage.removeItem(USER_NAME_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(USER_NAME_STORAGE_KEY, name);
+    }
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
+
+export function getUserInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return parts[0][0].toUpperCase();
+}
+
+export function loadUserAvatar(): string | null {
+  return loadUserPhoto();
+}
+
+export function saveUserAvatar(dataUrl: string | null): void {
+  saveUserPhoto(dataUrl);
 }
 
 export function createRandomAvatarConfig(
