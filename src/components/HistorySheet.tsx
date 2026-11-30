@@ -86,13 +86,15 @@ export function HistorySheet({
           >
             <div className="w-10 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-4 shrink-0" />
 
-            <div className="flex items-center justify-between mb-3.5 shrink-0">
-              <div>
+            <div className="flex items-center justify-between gap-2 mb-3.5 shrink-0">
+              <div className="min-w-0">
                 <h2
                   id="history-sheet-title"
-                  className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight"
+                  className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug"
                 >
-                  {activeTab === 'history' ? 'История тренировок' : 'Мои ачивки'}
+                  {activeTab === 'history'
+                    ? 'История тренировок'
+                    : 'Мои достижения'}
                 </h2>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
                   {activeTab === 'history'
@@ -104,13 +106,13 @@ export function HistorySheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Закрыть историю"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-5 h-5" strokeWidth={2.2} />
               </button>
             </div>
 
-            {/* Segmented Tab Switcher: Тренировки / Ачивки */}
+            {/* Segmented Tab Switcher: Тренировки / Достижения */}
             <div
               role="tablist"
               aria-label="Разделы истории"
@@ -121,7 +123,7 @@ export function HistorySheet({
                 role="tab"
                 aria-selected={activeTab === 'history'}
                 onClick={() => setActiveTab('history')}
-                className={`h-9 rounded-xl text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                className={`h-9 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all ${
                   activeTab === 'history'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-[0_1px_4px_rgba(15,23,42,0.08)]'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -136,7 +138,7 @@ export function HistorySheet({
                 role="tab"
                 aria-selected={activeTab === 'achievements'}
                 onClick={() => setActiveTab('achievements')}
-                className={`h-9 rounded-xl text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                className={`h-9 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all ${
                   activeTab === 'achievements'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-[0_1px_4px_rgba(15,23,42,0.08)]'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -150,8 +152,8 @@ export function HistorySheet({
                   }`}
                   strokeWidth={2.2}
                 />
-                <span>Ачивки</span>
-                <span className="text-[11.5px] font-extrabold text-slate-400 dark:text-slate-500 tabular-nums">
+                <span>Достижения</span>
+                <span className="text-[11px] sm:text-xs font-extrabold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                   {unlockedCount}/{achievements.length}
                 </span>
               </button>

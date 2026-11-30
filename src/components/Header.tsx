@@ -79,8 +79,8 @@ export function Header({
           type="button"
           onClick={onOpenAchievements}
           className="inline-flex items-center justify-center gap-1 px-1.5 h-8 sm:h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 active:scale-[0.96] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          aria-label={`Серия дней: ${streakDays}. Открыть ачивки`}
-          title={`Серия: ${streakDays} дней · Ачивки`}
+          aria-label={`Серия дней: ${streakDays}. Открыть достижения`}
+          title={`Серия: ${streakDays} дней · Достижения`}
         >
           <Flame
             className={`w-[16px] h-[16px] transition-colors shrink-0 ${

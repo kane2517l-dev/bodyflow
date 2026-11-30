@@ -144,10 +144,10 @@ export function AchievementsSummaryBanner({
             <Trophy className="w-4 h-4" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
-            <p className="text-[13px] font-extrabold text-slate-900 dark:text-slate-50 leading-tight">
-              Ачивки
+            <p className="text-[13px] font-extrabold text-slate-900 dark:text-slate-50 leading-tight whitespace-nowrap">
+              Достижения
             </p>
-            <p className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+            <p className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
               Открыто {unlockedCount} из {totalCount}
             </p>
           </div>
@@ -210,7 +210,7 @@ export function AchievementsGrid({
     unlockedCount === 0
       ? 'Завершите первый комплекс, чтобы открыть стартовую награду'
       : unlockedCount === totalCount
-        ? 'Собраны все ачивки — невероятная регулярность!'
+        ? 'Собраны все достижения — невероятная регулярность!'
         : 'Продолжайте в том же темпе, чтобы собрать все награды';
 
   return (
@@ -249,7 +249,7 @@ export function AchievementsGrid({
         </p>
       </div>
 
-      <ul className="grid grid-cols-2 gap-2.5" aria-label="Список ачивок">
+      <ul className="grid grid-cols-2 gap-2.5" aria-label="Список достижений">
         {achievements.map((item) => {
           const style = ACCENT_STYLES[item.accent];
 
@@ -277,14 +277,14 @@ export function AchievementsGrid({
                   {item.unlocked ? (
                     <span
                       className={`w-5 h-5 rounded-full ${style.checkBg} text-white flex items-center justify-center shrink-0`}
-                      aria-label="Ачивка получена"
+                      aria-label="Достижение получено"
                     >
                       <Check className="w-3 h-3" strokeWidth={3} />
                     </span>
                   ) : (
                     <span
                       className="w-5 h-5 rounded-full bg-slate-200/75 dark:bg-slate-700/75 text-slate-400 dark:text-slate-500 flex items-center justify-center shrink-0"
-                      aria-label="Ачивка ещё не получена"
+                      aria-label="Достижение ещё не получено"
                     >
                       <Lock className="w-2.5 h-2.5" strokeWidth={2.4} />
                     </span>

@@ -561,28 +561,31 @@ export function WorkoutFinishScreen({
             aria-labelledby="unlocked-achievements-heading"
             className="bg-white dark:bg-slate-800/90 rounded-[26px] border border-amber-200/85 dark:border-amber-500/35 shadow-[0_4px_20px_rgba(245,158,11,0.08)] p-4.5 sm:p-5"
           >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-8 h-8 rounded-xl bg-amber-100/90 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 mb-3">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-100/90 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                   <Trophy className="w-4 h-4" strokeWidth={2.2} />
                 </span>
                 <h2
                   id="unlocked-achievements-heading"
-                  className="text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight"
+                  className="text-[13px] sm:text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug"
                 >
                   {newlyUnlockedAchievements.length === 1
-                    ? 'Новая ачивка!'
-                    : `Новые ачивки (${newlyUnlockedAchievements.length})`}
+                    ? 'Новое достижение!'
+                    : `Новые достижения (${newlyUnlockedAchievements.length})`}
                 </h2>
               </div>
 
               <button
                 type="button"
                 onClick={onOpenAchievements}
-                className="inline-flex items-center gap-0.5 text-[12px] font-bold text-amber-600 dark:text-amber-400 hover:underline shrink-0"
+                className="inline-flex items-center gap-0.5 text-[11.5px] sm:text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap shrink-0"
               >
-                <span>Все ачивки</span>
-                <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+                <span>Все достижения</span>
+                <ChevronRight
+                  className="w-3.5 h-3.5 shrink-0"
+                  strokeWidth={2.4}
+                />
               </button>
             </div>
 
