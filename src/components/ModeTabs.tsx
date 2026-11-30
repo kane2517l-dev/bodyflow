@@ -14,7 +14,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
     <div
       role="tablist"
       aria-label="Режим тренировки"
-      className="w-full bg-slate-200/75 dark:bg-slate-800/90 p-1 rounded-2xl flex items-center gap-1 overflow-hidden transition-colors"
+      className="w-full bg-slate-200/75 dark:bg-slate-800/90 p-0.5 sm:p-1 rounded-2xl flex items-center gap-1 overflow-hidden transition-colors"
     >
       {MODE_ORDER.map((modeId) => {
         const item = MODE_THEMES[modeId];
@@ -34,7 +34,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(modeId)}
-            className={`relative flex-1 min-w-0 min-h-[40px] px-1.5 sm:px-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900 ${item.ringClass} ${
+            className={`relative flex-1 min-w-0 min-h-[34px] sm:min-h-[40px] px-1.5 sm:px-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900 ${item.ringClass} ${
               isActive
                 ? 'text-slate-900 dark:text-slate-50'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'

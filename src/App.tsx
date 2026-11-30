@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
+import { ArrowDown } from 'lucide-react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
 import { AvatarSheet } from './components/AvatarSheet';
 import { BodyMap } from './components/BodyMap';
@@ -110,6 +111,8 @@ export default function App() {
   const [selectedMusicTrackId, setSelectedMusicTrackId] =
     useState<MusicTrackId>(() => loadSelectedMusicTrackId());
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
+  const quickScenariosRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
   >({});
@@ -183,6 +186,50 @@ export default function App() {
     () => getMusicTrackById(selectedMusicTrackId),
     [selectedMusicTrackId]
   );
+
+  const isAnyOverlayOpen =
+    isSheetOpen ||
+    isHistoryOpen ||
+    isSettingsOpen ||
+    isAvatarOpen ||
+    isAvatarEvolutionOpen ||
+    isSafetyModalOpen;
+
+  useEffect(() => {
+    if (screen !== 'home') {
+      setShowScrollHint(false);
+      return;
+    }
+
+    const updateScrollHintVisibility = () => {
+      const scrolledDown = window.scrollY > 70;
+      const targetEl = quickScenariosRef.current;
+      const isScenariosFullyVisible = targetEl
+        ? targetEl.getBoundingClientRect().bottom <= window.innerHeight + 12
+        : false;
+      setShowScrollHint(!scrolledDown && !isScenariosFullyVisible);
+    };
+
+    updateScrollHintVisibility();
+    const rafId = window.requestAnimationFrame(updateScrollHintVisibility);
+    window.addEventListener('scroll', updateScrollHintVisibility, {
+      passive: true,
+    });
+    window.addEventListener('resize', updateScrollHintVisibility);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', updateScrollHintVisibility);
+      window.removeEventListener('resize', updateScrollHintVisibility);
+    };
+  }, [screen, favorites.length]);
+
+  const handleScrollToQuickScenarios = () => {
+    quickScenariosRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
 
   const handleChangeMusicTrack = (nextTrackId: MusicTrackId) => {
     setSelectedMusicTrackId(nextTrackId);
@@ -529,7 +576,7 @@ export default function App() {
                 onOpenAvatar={() => setIsAvatarOpen(true)}
               />
 
-              <main className="flex-1 flex flex-col gap-4 pt-3.5 pb-6">
+              <main className="flex-1 flex flex-col gap-2.5 sm:gap-4 pt-2.5 sm:pt-3.5 pb-8 sm:pb-6">
                 <div className="px-4">
                   <ModeTabs mode={mode} onChange={handleModeChange} />
                 </div>
@@ -551,10 +598,12 @@ export default function App() {
                   />
                 </div>
 
-                <QuickScenarios
-                  activeScenarioId={activeScenario?.id ?? null}
-                  onSelectScenario={handleSelectScenario}
-                />
+                <div ref={quickScenariosRef} className="scroll-mt-14 sm:scroll-mt-16">
+                  <QuickScenarios
+                    activeScenarioId={activeScenario?.id ?? null}
+                    onSelectScenario={handleSelectScenario}
+                  />
+                </div>
 
                 <FavoriteWorkoutsSection
                   favorites={favorites}
@@ -562,6 +611,24 @@ export default function App() {
                   onDeleteFavorite={handleDeleteFavorite}
                 />
               </main>
+
+              <button
+                type="button"
+                onClick={handleScrollToQuickScenarios}
+                aria-hidden={!showScrollHint || isAnyOverlayOpen}
+                tabIndex={showScrollHint && !isAnyOverlayOpen ? 0 : -1}
+                className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-orange-100 dark:border-orange-500/30 shadow-lg shadow-slate-200/60 dark:shadow-black/40 rounded-full px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                  showScrollHint && !isAnyOverlayOpen
+                    ? 'opacity-100 pointer-events-auto'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                <span>Быстрые сценарии</span>
+                <ArrowDown
+                  className="w-3.5 h-3.5 text-orange-500 animate-bounce shrink-0"
+                  strokeWidth={2.4}
+                />
+              </button>
             </div>
           )}
 

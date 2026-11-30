@@ -34,7 +34,7 @@ export function Header({
         : 'var(--bf-fitness-text)';
 
   return (
-    <header className="sticky top-0 z-20 h-14 px-3 sm:px-4 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2.5 sm:gap-3 transition-colors">
+    <header className="sticky top-0 z-20 h-12 sm:h-14 px-3 sm:px-4 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2.5 sm:gap-3 transition-colors">
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-[17px] sm:text-[18px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 leading-none">
           Body

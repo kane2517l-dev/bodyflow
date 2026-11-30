@@ -42,7 +42,7 @@ export function DailyMotivation() {
   return (
     <aside
       aria-label="Совет дня"
-      className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.22)] px-3.5 py-2.5 flex items-start gap-2.5 transition-colors"
+      className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.22)] px-3.5 py-2 sm:py-2.5 flex items-start gap-2.5 transition-colors"
     >
       <span
         aria-hidden="true"

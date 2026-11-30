@@ -382,10 +382,10 @@ export function BodyMap({
   return (
     <section
       aria-label="Интерактивная карта тела"
-      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-3.5 pt-3.5 pb-4 transition-colors"
+      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-3.5 pt-2.5 pb-3 sm:pt-3.5 sm:pb-4 transition-colors"
     >
       {/* Top bar inside card: guidance / active zone + Front/Back switcher */}
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex items-center justify-between gap-2 mb-1 sm:mb-2">
         <div className="min-w-0">
           <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-1 tabular-nums">
             {activeZone
@@ -437,7 +437,7 @@ export function BodyMap({
       </div>
 
       {/* Interactive 2D SVG Canvas */}
-      <div className="relative flex items-center justify-center pb-9">
+      <div className="relative flex items-center justify-center pb-6 sm:pb-9">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={side}
@@ -447,7 +447,7 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <div className="relative w-full max-w-[330px] aspect-[360/472] select-none">
+            <div className="relative w-full max-w-[264px] sm:max-w-[330px] aspect-[360/472] select-none">
               <svg
                 viewBox="0 0 360 472"
                 className="w-full h-full block overflow-visible"
@@ -730,8 +730,8 @@ export function BodyMap({
                       style={{
                         top: `${(spec.labelY / 472) * 100}%`,
                         ...(isLeft
-                          ? { left: '-6px', right: '75%' }
-                          : { left: '75%', right: '-6px' }),
+                          ? { left: '-16px', right: '75%' }
+                          : { left: '75%', right: '-16px' }),
                         backgroundColor: isHighlighted
                           ? theme.hexSoftBg
                           : undefined,
@@ -778,10 +778,10 @@ export function BodyMap({
           type="button"
           onClick={() => onChangeSide(side === 'front' ? 'back' : 'front')}
           aria-label="Повернуть карту тела"
-          className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.06)] flex items-center justify-center active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="absolute bottom-0 right-0 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.06)] flex items-center justify-center active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           title={side === 'front' ? 'Показать вид сзади' : 'Показать вид спереди'}
         >
-          <RotateCw className="w-4 h-4" strokeWidth={2.1} />
+          <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.1} />
         </button>
       </div>
 
@@ -789,7 +789,7 @@ export function BodyMap({
       <button
         type="button"
         onClick={onOpenAvatarEvolution}
-        className="mt-2.5 pt-2.5 w-full text-left border-t border-slate-100 dark:border-slate-700/70 group rounded-b-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+        className="mt-1.5 pt-2 sm:mt-2.5 sm:pt-2.5 w-full text-left border-t border-slate-100 dark:border-slate-700/70 group rounded-b-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         aria-label={`${formatLevelProgressText(levelInfo)}. Открыть окно «Мой аватар»`}
       >
         <div className="flex items-center justify-between gap-2 mb-1.5">
