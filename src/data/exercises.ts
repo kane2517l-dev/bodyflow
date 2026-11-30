@@ -13,10 +13,18 @@ export interface Exercise {
   reps: string | null;
   cues: [string, string];
   contraindications: string;
+  imageUrl?: string;
   mediaUrl?: string;
 }
 
-export const EXERCISES: Exercise[] = [
+export const CLOUDINARY_EXERCISE_IMAGE_BASE_URL =
+  'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto';
+
+export function getExerciseCloudinaryFileName(exerciseId: string): string {
+  return exerciseId.replace('-', '_-_');
+}
+
+const RAW_EXERCISES: Exercise[] = [
   {
     id: 'sos-01',
     name: 'Ретракция шеи (двойной подбородок)',
@@ -31,6 +39,7 @@ export const EXERCISES: Exercise[] = [
       'Дыши ровно, плечи держи расслабленными и опущенными',
     ],
     contraindications: 'Острая боль, прострелы в руку, головокружение',
+    imageUrl: `${CLOUDINARY_EXERCISE_IMAGE_BASE_URL}/sos_-_01`,
   },
   {
     id: 'sos-02',
@@ -768,3 +777,11 @@ export const EXERCISES: Exercise[] = [
     contraindications: 'Острая боль в коленях или пояснице',
   },
 ];
+
+export const EXERCISES: Exercise[] = RAW_EXERCISES.map((exercise) => ({
+  ...exercise,
+  imageUrl:
+    exercise.imageUrl ??
+    `${CLOUDINARY_EXERCISE_IMAGE_BASE_URL}/${getExerciseCloudinaryFileName(exercise.id)}`,
+}));
+

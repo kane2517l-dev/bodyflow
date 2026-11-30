@@ -62,6 +62,9 @@ export function WorkoutPreview({
     {}
   );
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
+  const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>(
+    {}
+  );
 
   const theme = MODE_THEMES[workout.mode];
   const accentStrong =
@@ -357,6 +360,22 @@ export function WorkoutPreview({
                         className="overflow-hidden"
                       >
                         <div className="px-4 pb-4 pt-2.5 border-t border-slate-100 dark:border-slate-700/70 bg-[#F8FAFC]/60 dark:bg-slate-900/50 space-y-2.5">
+                          {exercise.imageUrl && !failedImageIds[exercise.id] && (
+                            <img
+                              src={exercise.imageUrl}
+                              alt={exercise.name}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setFailedImageIds((prev) => ({
+                                  ...prev,
+                                  [exercise.id]: true,
+                                }))
+                              }
+                              className="rounded-2xl border border-slate-100 dark:border-slate-700/80 h-48 sm:h-56 w-full object-contain bg-slate-50/70 dark:bg-slate-800/80 p-2 mb-3"
+                            />
+                          )}
+
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-medium text-slate-500 dark:text-slate-400">
                             <span className="tabular-nums">
                               Отдых: {exercise.restSec} сек

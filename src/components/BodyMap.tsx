@@ -13,7 +13,6 @@ import {
   formatLevelProgressText,
   getSilhouetteLevelInfo,
 } from '../utils/silhouetteEvolution';
-import { triggerLightHaptic } from '../utils/sound';
 import { getZoneWorkoutCount } from '../utils/storage';
 
 interface BodyMapProps {
@@ -346,6 +345,7 @@ export function BodyMap({
   onOpenAvatarEvolution,
 }: BodyMapProps) {
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null);
+  const [pressedZoneId, setPressedZoneId] = useState<string | null>(null);
   const theme = MODE_THEMES[mode];
   const zones = side === 'front' ? FRONT_ZONES : BACK_ZONES;
   const specs = side === 'front' ? FRONT_ZONE_SPECS : BACK_ZONE_SPECS;
@@ -361,7 +361,14 @@ export function BodyMap({
     : 0;
 
   const handleZoneTap = (zone: BodyZone) => {
-    triggerLightHaptic();
+    try {
+      if (typeof navigator !== 'undefined') {
+        navigator.vibrate?.(45);
+      }
+    } catch {
+      // Ignore vibration errors in restricted browsers
+    }
+    setPressedZoneId(null);
     onSelectZone(zone);
   };
 
@@ -440,16 +447,17 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <svg
-              viewBox="0 0 360 472"
-              className="w-full max-w-[360px] h-auto max-h-[432px] select-none overflow-visible"
-              role="img"
-              aria-label={
-                side === 'front'
-                  ? 'Карта тела человека: вид спереди'
-                  : 'Карта тела человека: вид сзади'
-              }
-            >
+            <div className="relative w-full max-w-[330px] aspect-[360/472] select-none">
+              <svg
+                viewBox="0 0 360 472"
+                className="w-full h-full block overflow-visible"
+                role="img"
+                aria-label={
+                  side === 'front'
+                    ? 'Карта тела человека: вид спереди'
+                    : 'Карта тела человека: вид сзади'
+                }
+              >
               <defs>
                 <linearGradient id="bodyBaseGrad" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="var(--bf-body-grad-start)" />
@@ -580,49 +588,32 @@ export function BodyMap({
                 const strokeWidth = isHighlighted ? 1.65 : isWorked ? 1.15 : 1;
 
                 const isLeft = spec.labelSide === 'left';
-                const labelX = isLeft ? 88 : 272;
                 const lineStartX = isLeft ? 94 : 266;
-
-                const isMultiLineLabel = zone.shortLabel.length > 1;
-                const countText = zoneCount > 99 ? '99+' : String(zoneCount);
-                const badgeWidth =
-                  countText.length === 1 ? 24 : countText.length === 2 ? 29 : 35;
-                const badgeX = isLeft ? labelX - badgeWidth : labelX;
-                const badgeY = isMultiLineLabel
-                  ? spec.labelY + 14
-                  : spec.labelY + 8;
-
-                const hitboxTop = isMultiLineLabel
-                  ? spec.labelY - 17
-                  : spec.labelY - 15;
-                const hitboxBottom = isWorked
-                  ? badgeY + 18
-                  : spec.labelY + 17;
-                const hitboxHeight = hitboxBottom - hitboxTop;
+                const isPressed = pressedZoneId === zone.id;
 
                 return (
                   <g
                     key={zone.id}
                     role="button"
-                    tabIndex={0}
+                    tabIndex={-1}
                     aria-label={
                       isWorked
                         ? `Выбрать зону: ${zone.name} (выполнено тренировок: ${zoneCount})`
                         : `Выбрать зону: ${zone.name}`
                     }
                     aria-pressed={isSelected}
-                    className="cursor-pointer outline-none group"
+                    className={`cursor-pointer outline-none group origin-center [transform-box:fill-box] transition-transform duration-150 active:scale-[0.98] ${
+                      isPressed ? 'scale-[0.98]' : ''
+                    }`}
                     onMouseEnter={() => setHoveredZoneId(zone.id)}
-                    onMouseLeave={() => setHoveredZoneId(null)}
-                    onFocus={() => setHoveredZoneId(zone.id)}
-                    onBlur={() => setHoveredZoneId(null)}
-                    onClick={() => handleZoneTap(zone)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleZoneTap(zone);
-                      }
+                    onMouseLeave={() => {
+                      setHoveredZoneId(null);
+                      setPressedZoneId(null);
                     }}
+                    onPointerDown={() => setPressedZoneId(zone.id)}
+                    onPointerUp={() => setPressedZoneId(null)}
+                    onPointerCancel={() => setPressedZoneId(null)}
+                    onClick={() => handleZoneTap(zone)}
                   >
                     {/* Anatomical zone paths */}
                     {spec.paths.map((pathD, idx) => (
@@ -683,89 +674,102 @@ export function BodyMap({
                       strokeWidth={isSelected ? 1.8 : isWorked ? 1.2 : 1}
                       style={{ transition: 'all 160ms ease' }}
                     />
-
-                    {/* Generous invisible tap hitbox over label & worked counter */}
-                    <rect
-                      x={isLeft ? 0 : 266}
-                      y={hitboxTop}
-                      width="94"
-                      height={hitboxHeight}
-                      rx="8"
-                      fill={isHighlighted ? theme.hexSoftBg : 'transparent'}
-                      style={{ transition: 'fill 160ms ease' }}
-                    />
-
-                    {/* Callout label */}
-                    <text
-                      x={labelX}
-                      y={
-                        isMultiLineLabel ? spec.labelY - 3 : spec.labelY + 3.5
-                      }
-                      textAnchor={isLeft ? 'end' : 'start'}
-                      fontSize="11"
-                      fontWeight={isHighlighted ? '700' : '600'}
-                      fill={
-                        isHighlighted
-                          ? activeTextColor
-                          : 'var(--bf-callout-text)'
-                      }
-                      style={{ transition: 'fill 160ms ease' }}
-                    >
-                      {zone.shortLabel.map((line, lineIdx) => (
-                        <tspan
-                          key={lineIdx}
-                          x={labelX}
-                          dy={lineIdx === 0 ? 0 : 12.5}
-                        >
-                          {line}
-                        </tspan>
-                      ))}
-                    </text>
-
-                    {/* Worked-zone completed workouts counter badge */}
-                    {isWorked && (
-                      <g aria-hidden="true">
-                        <rect
-                          x={badgeX}
-                          y={badgeY}
-                          width={badgeWidth}
-                          height={14}
-                          rx={7}
-                          fill={isSelected ? theme.hex : theme.hexSoftBg}
-                          stroke={isSelected ? theme.hex : theme.hexLight}
-                          strokeWidth="0.9"
-                          style={{
-                            transition: 'fill 160ms ease, stroke 160ms ease',
-                          }}
-                        />
-                        <path
-                          d={`M ${badgeX + 5.2} ${badgeY + 7.1} L ${badgeX + 7.1} ${badgeY + 9} L ${badgeX + 10.5} ${badgeY + 5.2}`}
-                          fill="none"
-                          stroke={isSelected ? '#FFFFFF' : theme.hex}
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <text
-                          x={badgeX + 13.3}
-                          y={badgeY + 10.1}
-                          textAnchor="start"
-                          fontSize="8.5"
-                          fontWeight="700"
-                          fill={isSelected ? '#FFFFFF' : activeTextColor}
-                          style={{
-                            fontVariantNumeric: 'tabular-nums',
-                            transition: 'fill 160ms ease',
-                          }}
-                        >
-                          {countText}
-                        </text>
-                      </g>
-                    )}
                   </g>
                 );
               })}
-            </svg>
+              </svg>
+
+              {/* Coordinate-locked HTML callout labels & compact worked-zone counters */}
+              <div className="pointer-events-none absolute inset-0">
+                {specs.map((spec) => {
+                  const zone = zones.find((z) => z.id === spec.id);
+                  if (!zone) return null;
+
+                  const zoneCount = getZoneWorkoutCount(
+                    zoneWorkoutCounts,
+                    zone.id
+                  );
+                  const isWorked = zoneCount > 0;
+                  const isHovered = hoveredZoneId === zone.id;
+                  const isSelected = selectedZoneId === zone.id;
+                  const isHighlighted = isHovered || isSelected;
+                  const isLeft = spec.labelSide === 'left';
+                  const countText = zoneCount > 99 ? '99+' : String(zoneCount);
+
+                  const badgeLineIndex =
+                    zone.shortLabel.length === 1
+                      ? 0
+                      : zone.shortLabel[0].length <= zone.shortLabel[1].length
+                        ? 0
+                        : 1;
+
+                  return (
+                    <button
+                      key={zone.id}
+                      type="button"
+                      aria-label={
+                        isWorked
+                          ? `Выбрать зону: ${zone.name} (выполнено тренировок: ${zoneCount})`
+                          : `Выбрать зону: ${zone.name}`
+                      }
+                      aria-pressed={isSelected}
+                      onMouseEnter={() => setHoveredZoneId(zone.id)}
+                      onMouseLeave={() => {
+                        setHoveredZoneId(null);
+                        setPressedZoneId(null);
+                      }}
+                      onFocus={() => setHoveredZoneId(zone.id)}
+                      onBlur={() => setHoveredZoneId(null)}
+                      onPointerDown={() => setPressedZoneId(zone.id)}
+                      onPointerUp={() => setPressedZoneId(null)}
+                      onPointerCancel={() => setPressedZoneId(null)}
+                      onClick={() => handleZoneTap(zone)}
+                      className={`pointer-events-auto absolute -translate-y-1/2 flex flex-col justify-center rounded-lg px-1 py-1 cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+                        isLeft ? 'items-end text-right' : 'items-start text-left'
+                      }`}
+                      style={{
+                        top: `${(spec.labelY / 472) * 100}%`,
+                        ...(isLeft
+                          ? { left: '-6px', right: '75%' }
+                          : { left: '75%', right: '-6px' }),
+                        backgroundColor: isHighlighted
+                          ? theme.hexSoftBg
+                          : undefined,
+                      }}
+                    >
+                      {zone.shortLabel.map((line, lineIdx) => (
+                        <span
+                          key={lineIdx}
+                          className={`inline-flex items-center max-w-full ${
+                            isLeft ? 'justify-end' : 'justify-start'
+                          }`}
+                        >
+                          <span
+                            className="text-[10.5px] min-[400px]:text-[11px] leading-[1.18] whitespace-nowrap transition-colors"
+                            style={{
+                              fontWeight: isHighlighted ? 700 : 600,
+                              color: isHighlighted
+                                ? activeTextColor
+                                : 'var(--bf-callout-text)',
+                            }}
+                          >
+                            {line}
+                          </span>
+                          {isWorked && lineIdx === badgeLineIndex && (
+                            <span
+                              aria-hidden="true"
+                              className="text-[10px] leading-none px-1.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-medium ml-1 whitespace-nowrap tabular-nums shrink-0"
+                            >
+                              {countText}
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </motion.div>
         </AnimatePresence>
 
