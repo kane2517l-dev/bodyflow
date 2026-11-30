@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
 import { AvatarSheet } from './components/AvatarSheet';
 import { BodyMap } from './components/BodyMap';
+import { DailyMotivation } from './components/DailyMotivation';
 import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
 import { Header } from './components/Header';
 import { HistorySheet, HistorySheetTab } from './components/HistorySheet';
@@ -531,6 +532,10 @@ export default function App() {
               <main className="flex-1 flex flex-col gap-4 pt-3.5 pb-6">
                 <div className="px-4">
                   <ModeTabs mode={mode} onChange={handleModeChange} />
+                </div>
+
+                <div className="px-4">
+                  <DailyMotivation />
                 </div>
 
                 <div className="px-4">
