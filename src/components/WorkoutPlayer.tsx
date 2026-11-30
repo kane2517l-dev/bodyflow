@@ -50,6 +50,7 @@ export function getStoredMusicEnabled(): boolean {
 interface WorkoutPlayerProps {
   workout: GeneratedWorkout;
   bgAudioRef?: RefObject<HTMLAudioElement | null>;
+  musicTrackUrl?: string;
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onExit: () => void;
@@ -81,6 +82,7 @@ function formatTime(totalSeconds: number): string {
 export function WorkoutPlayer({
   workout,
   bgAudioRef,
+  musicTrackUrl = BG_MUSIC_URL,
   isFavorite,
   onToggleFavorite,
   onExit,
@@ -711,7 +713,7 @@ export function WorkoutPlayer({
       {!bgAudioRef && (
         <audio
           ref={localAudioRef}
-          src={BG_MUSIC_URL}
+          src={musicTrackUrl}
           loop
           preload="auto"
           className="hidden"

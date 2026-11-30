@@ -14,7 +14,6 @@ import { SettingsSheet } from './components/SettingsSheet';
 import { WorkoutBottomSheet } from './components/WorkoutBottomSheet';
 import { WorkoutFinishScreen } from './components/WorkoutFinishScreen';
 import {
-  BG_MUSIC_URL,
   WorkoutPlayer,
   getStoredMusicEnabled,
 } from './components/WorkoutPlayer';
@@ -68,6 +67,12 @@ import {
   saveAvatarGender,
   saveCompletedWorkoutsCount,
 } from './utils/silhouetteEvolution';
+import {
+  MusicTrackId,
+  getMusicTrackById,
+  loadSelectedMusicTrackId,
+  saveSelectedMusicTrackId,
+} from './utils/music';
 
 type AppScreen = 'home' | 'preview' | 'player' | 'finish' | 'safety-warning';
 
@@ -98,6 +103,8 @@ export default function App() {
   const [userAvatar, setUserAvatar] = useState<string | null>(() =>
     loadUserAvatar()
   );
+  const [selectedMusicTrackId, setSelectedMusicTrackId] =
+    useState<MusicTrackId>(() => loadSelectedMusicTrackId());
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
@@ -164,6 +171,22 @@ export default function App() {
     () => getSilhouetteLevelInfo(completedWorkoutsCount).level,
     [completedWorkoutsCount]
   );
+
+  const selectedMusicTrack = useMemo(
+    () => getMusicTrackById(selectedMusicTrackId),
+    [selectedMusicTrackId]
+  );
+
+  const handleChangeMusicTrack = (nextTrackId: MusicTrackId) => {
+    setSelectedMusicTrackId(nextTrackId);
+    saveSelectedMusicTrackId(nextTrackId);
+  };
+
+  useEffect(() => {
+    const audio = bgAudioRef.current;
+    if (!audio) return;
+    audio.load();
+  }, [selectedMusicTrack.url]);
 
   const isCurrentWorkoutFavorite = useMemo(() => {
     if (!generatedWorkout) return false;
@@ -472,7 +495,7 @@ export default function App() {
       <div className="w-full max-w-md min-h-dvh sm:min-h-0 bg-[var(--bf-bg-app)] dark:bg-slate-900 sm:rounded-[32px] sm:shadow-[0_12px_40px_rgba(15,23,42,0.08)] dark:sm:shadow-[0_16px_48px_rgba(0,0,0,0.45)] sm:border sm:border-slate-200/80 dark:sm:border-slate-800 flex flex-col overflow-x-clip relative transition-colors duration-200">
         <audio
           ref={bgAudioRef}
-          src={BG_MUSIC_URL}
+          src={selectedMusicTrack.url}
           loop
           preload="auto"
           className="hidden"
@@ -540,6 +563,7 @@ export default function App() {
               key="player"
               workout={generatedWorkout}
               bgAudioRef={bgAudioRef}
+              musicTrackUrl={selectedMusicTrack.url}
               isFavorite={isCurrentWorkoutFavorite}
               onToggleFavorite={handleToggleFavorite}
               onExit={handleReturnHome}
@@ -636,7 +660,9 @@ export default function App() {
           mode={mode}
           preference={themePreference}
           systemTheme={systemTheme}
+          selectedTrackId={selectedMusicTrackId}
           onChangePreference={setThemePreference}
+          onChangeTrack={handleChangeMusicTrack}
           onClose={() => setIsSettingsOpen(false)}
         />
 
