@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { RotateCw } from 'lucide-react';
+import { ArrowRight, RotateCw } from 'lucide-react';
 import {
   BACK_ZONES,
   BodySide,
@@ -18,6 +18,7 @@ interface BodyMapProps {
   zoneWorkoutCounts?: Record<string, number>;
   onChangeSide: (side: BodySide) => void;
   onSelectZone: (zone: BodyZone) => void;
+  onOpenZoneExercises?: (zone: BodyZone) => void;
 }
 
 interface ZoneSvgSpec {
@@ -335,6 +336,7 @@ export function BodyMap({
   zoneWorkoutCounts = {},
   onChangeSide,
   onSelectZone,
+  onOpenZoneExercises,
 }: BodyMapProps) {
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null);
   const [pressedZoneId, setPressedZoneId] = useState<string | null>(null);
@@ -385,14 +387,41 @@ export function BodyMap({
                 : 'Выбранная зона'
               : 'Выберите зону на теле'}
           </p>
-          <p
-            className="text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug transition-colors"
-            style={{
-              color: activeZone ? activeTextColor : 'var(--bf-text-primary)',
-            }}
-          >
-            {activeZone ? activeZone.name : theme.description}
-          </p>
+          {activeZone ? (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  if (typeof navigator !== 'undefined') {
+                    navigator.vibrate?.(45);
+                  }
+                } catch {
+                  // Ignore vibration errors in restricted browsers
+                }
+                if (onOpenZoneExercises) {
+                  onOpenZoneExercises(activeZone);
+                } else {
+                  onSelectZone(activeZone);
+                }
+              }}
+              className="group inline-flex items-center gap-1 max-w-full text-left text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug rounded-lg -mx-1 px-1 py-0.5 hover:bg-orange-50/70 dark:hover:bg-orange-500/10 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              style={{ color: activeTextColor }}
+              aria-label={`Открыть список упражнений для зоны: ${activeZone.name}`}
+            >
+              <span className="truncate">{activeZone.name}</span>
+              <ArrowRight
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                strokeWidth={2.5}
+              />
+            </button>
+          ) : (
+            <p
+              className="text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug transition-colors"
+              style={{ color: 'var(--bf-text-primary)' }}
+            >
+              {theme.description}
+            </p>
+          )}
         </div>
 
         <div

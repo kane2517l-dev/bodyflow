@@ -42,11 +42,11 @@ export function DailyMotivation() {
   return (
     <aside
       aria-label="Совет дня"
-      className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.22)] px-3.5 py-2 sm:py-2.5 flex items-start gap-2.5 transition-colors"
+      className="bg-gradient-to-r from-orange-50/50 to-amber-50/30 dark:from-slate-800/95 dark:to-orange-950/20 rounded-2xl border border-orange-100/80 dark:border-orange-500/25 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.22)] py-2.5 px-3.5 flex items-start gap-2.5 transition-colors"
     >
       <span
         aria-hidden="true"
-        className="w-7 h-7 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-orange-500 dark:text-orange-400 flex items-center justify-center shrink-0 mt-0.5"
+        className="w-7 h-7 rounded-xl bg-white/90 dark:bg-orange-500/15 border border-orange-100/80 dark:border-orange-500/20 text-orange-500 dark:text-orange-400 flex items-center justify-center shrink-0 mt-0.5"
       >
         <Lightbulb className="w-3.5 h-3.5" strokeWidth={2.2} />
       </span>

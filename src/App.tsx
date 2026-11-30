@@ -116,6 +116,7 @@ export default function App() {
     useState<MusicTrackId>(() => loadSelectedMusicTrackId());
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const quickScenariosRef = useRef<HTMLDivElement | null>(null);
+  const quickScenariosHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
@@ -204,26 +205,57 @@ export default function App() {
       return;
     }
 
-    const updateScrollHintVisibility = () => {
-      const scrolledDown = window.scrollY > 70;
-      const targetEl = quickScenariosRef.current;
-      const isScenariosFullyVisible = targetEl
-        ? targetEl.getBoundingClientRect().bottom <= window.innerHeight + 12
-        : false;
-      setShowScrollHint(!scrolledDown && !isScenariosFullyVisible);
+    const targetEl =
+      quickScenariosHeadingRef.current ?? quickScenariosRef.current;
+    if (!targetEl) {
+      setShowScrollHint(false);
+      return;
+    }
+
+    const computeShouldShow = (
+      isIntersecting: boolean,
+      top: number
+    ): boolean => {
+      if (isIntersecting) return false;
+      return top >= window.innerHeight;
     };
 
-    updateScrollHintVisibility();
-    const rafId = window.requestAnimationFrame(updateScrollHintVisibility);
-    window.addEventListener('scroll', updateScrollHintVisibility, {
-      passive: true,
-    });
-    window.addEventListener('resize', updateScrollHintVisibility);
+    const initialRect = targetEl.getBoundingClientRect();
+    const initiallyInView =
+      initialRect.top < window.innerHeight && initialRect.bottom > 0;
+    setShowScrollHint(computeShouldShow(initiallyInView, initialRect.top));
 
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          setShowScrollHint(
+            computeShouldShow(entry.isIntersecting, entry.boundingClientRect.top)
+          );
+        },
+        {
+          root: null,
+          threshold: 0,
+          rootMargin: '0px',
+        }
+      );
+
+      observer.observe(targetEl);
+      return () => observer.disconnect();
+    }
+
+    const updateFallback = () => {
+      const rect = targetEl.getBoundingClientRect();
+      const inView = rect.top < window.innerHeight && rect.bottom > 0;
+      setShowScrollHint(computeShouldShow(inView, rect.top));
+    };
+
+    window.addEventListener('scroll', updateFallback, { passive: true });
+    window.addEventListener('resize', updateFallback);
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('scroll', updateScrollHintVisibility);
-      window.removeEventListener('resize', updateScrollHintVisibility);
+      window.removeEventListener('scroll', updateFallback);
+      window.removeEventListener('resize', updateFallback);
     };
   }, [screen, favorites.length]);
 
@@ -296,6 +328,36 @@ export default function App() {
       setDurationMinutes(10);
     }
     setIsSheetOpen(true);
+  };
+
+  const handleQuickOpenZoneExercises = (zone: BodyZone) => {
+    const validDuration =
+      durationMinutes === 5 || durationMinutes === 10 || durationMinutes === 15
+        ? durationMinutes
+        : 10;
+
+    setActiveScenario(null);
+    setSelectedZone(zone);
+    if (validDuration !== durationMinutes) {
+      setDurationMinutes(validDuration);
+    }
+
+    const workout = generateWorkout({
+      zoneId: zone.id,
+      mode,
+      side: zone.side,
+      durationMinutes: validDuration,
+      energyLevel,
+      equipment,
+      scenario: null,
+      variationSeed: 0,
+    });
+
+    setSwappedHistoryBySlot({});
+    setGeneratedWorkout(workout);
+    setIsSheetOpen(false);
+    setIsSafetyModalOpen(false);
+    setScreen('preview');
   };
 
   const handleSelectScenario = (scenario: QuickScenario) => {
@@ -597,6 +659,7 @@ export default function App() {
                     zoneWorkoutCounts={zoneWorkoutCounts}
                     onChangeSide={setSide}
                     onSelectZone={handleSelectZone}
+                    onOpenZoneExercises={handleQuickOpenZoneExercises}
                   />
                 </div>
 
@@ -604,6 +667,7 @@ export default function App() {
                   <QuickScenarios
                     activeScenarioId={activeScenario?.id ?? null}
                     onSelectScenario={handleSelectScenario}
+                    headingRef={quickScenariosHeadingRef}
                   />
                 </div>
 
@@ -669,11 +733,16 @@ export default function App() {
               isFavorite={isCurrentWorkoutFavorite}
               shouldSpeakFinish={shouldSpeakFinish}
               newlyUnlockedAchievements={newlyUnlockedAchievements}
+              completedWorkouts={completedWorkoutsCount}
+              avatarGender={avatarGender}
               leveledUpTo={leveledUpTo}
               onSelectFeeling={handleSelectFeeling}
               onToggleFavorite={handleToggleFavorite}
               onOpenAchievements={() => openHistorySheet('achievements')}
-              onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}
+              onOpenAvatarEvolution={() => {
+                handleReturnHome();
+                setIsAvatarEvolutionOpen(true);
+              }}
               onGoHome={handleReturnHome}
             />
           )}

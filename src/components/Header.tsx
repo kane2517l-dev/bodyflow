@@ -164,7 +164,7 @@ export function Header({
                 src={avatar3dUrl}
                 alt="3D-аватар"
                 onError={() => setErrored3dUrl(avatar3dUrl)}
-                className="w-full h-full object-cover object-top scale-125 select-none"
+                className="w-full h-full object-cover object-top scale-[1.75] translate-y-3 select-none"
               />
             ) : (
               <User

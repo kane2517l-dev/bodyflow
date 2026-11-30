@@ -1,14 +1,17 @@
+import { RefObject } from 'react';
 import { ChevronRight, Clock, Flame, Monitor, Zap } from 'lucide-react';
 import { MODE_THEMES, QUICK_SCENARIOS, QuickScenario } from '../types/workout';
 
 interface QuickScenariosProps {
   activeScenarioId: string | null;
   onSelectScenario: (scenario: QuickScenario) => void;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 export function QuickScenarios({
   activeScenarioId,
   onSelectScenario,
+  headingRef,
 }: QuickScenariosProps) {
   const renderIcon = (id: string, color: string) => {
     switch (id) {
@@ -25,6 +28,7 @@ export function QuickScenarios({
     <section aria-labelledby="quick-scenarios-heading" className="space-y-2.5">
       <div className="flex items-baseline justify-between px-4">
         <h2
+          ref={headingRef}
           id="quick-scenarios-heading"
           className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-slate-50"
         >

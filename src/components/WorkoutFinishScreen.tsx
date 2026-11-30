@@ -48,7 +48,13 @@ import {
 } from '../utils/storage';
 
 import { AchievementStatus } from '../utils/achievements';
-import { SilhouetteLevelInfo } from '../utils/silhouetteEvolution';
+import {
+  AvatarGender,
+  SilhouetteLevelInfo,
+  getSilhouetteImageUrl,
+  getSilhouetteLevelInfo,
+  pluralizeWorkoutsCount,
+} from '../utils/silhouetteEvolution';
 import {
   AchievementGlyph,
   getAchievementAccentStyle,
@@ -62,7 +68,9 @@ interface WorkoutFinishScreenProps {
   isFavorite: boolean;
   shouldSpeakFinish?: boolean;
   newlyUnlockedAchievements: AchievementStatus[];
-  leveledUpTo: SilhouetteLevelInfo | null;
+  completedWorkouts: number;
+  avatarGender: AvatarGender;
+  leveledUpTo?: SilhouetteLevelInfo | null;
   onSelectFeeling: (feeling: FeelingRating) => void;
   onToggleFavorite: () => void;
   onOpenAchievements: () => void;
@@ -118,7 +126,8 @@ export function WorkoutFinishScreen({
   isFavorite,
   shouldSpeakFinish = true,
   newlyUnlockedAchievements,
-  leveledUpTo,
+  completedWorkouts,
+  avatarGender,
   onSelectFeeling,
   onToggleFavorite,
   onOpenAchievements,
@@ -131,6 +140,42 @@ export function WorkoutFinishScreen({
   const [finishQuote] = useState<string>(() => getRandomQuote());
   const [isCopied, setIsCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+
+  const currentLevelInfo = useMemo(
+    () => getSilhouetteLevelInfo(completedWorkouts),
+    [completedWorkouts]
+  );
+  const prevLevelInfo = useMemo(
+    () => getSilhouetteLevelInfo(Math.max(0, completedWorkouts - 1)),
+    [completedWorkouts]
+  );
+  const didLevelUp =
+    completedWorkouts > 0 && currentLevelInfo.level > prevLevelInfo.level;
+
+  const initialProgressPercent = useMemo(() => {
+    if (completedWorkouts <= 0) return currentLevelInfo.progressPercent;
+    if (didLevelUp) {
+      return currentLevelInfo.isMaxLevel ? prevLevelInfo.progressPercent : 0;
+    }
+    return prevLevelInfo.progressPercent;
+  }, [completedWorkouts, didLevelUp, currentLevelInfo, prevLevelInfo]);
+
+  const [animatedProgressPercent, setAnimatedProgressPercent] = useState<number>(
+    initialProgressPercent
+  );
+
+  useEffect(() => {
+    setAnimatedProgressPercent(initialProgressPercent);
+    const timerId = window.setTimeout(() => {
+      setAnimatedProgressPercent(currentLevelInfo.progressPercent);
+    }, 150);
+    return () => window.clearTimeout(timerId);
+  }, [initialProgressPercent, currentLevelInfo.progressPercent]);
+
+  const avatarImageUrl = getSilhouetteImageUrl(
+    avatarGender,
+    currentLevelInfo.level
+  );
 
   const theme = MODE_THEMES[workout.mode];
   const accentStrong =
@@ -369,44 +414,22 @@ export function WorkoutFinishScreen({
             {theme.label}
           </p>
 
-          <h1 className="text-[24px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight mb-4">
+          <h1 className="text-[24px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight mb-3">
             Отличная работа!
           </h1>
 
-          {/* Level-Up Celebration Badge */}
-          {leveledUpTo && (
-            <motion.button
-              type="button"
-              onClick={onOpenAvatarEvolution}
-              initial={{ opacity: 0, scale: 0.9, y: 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{
-                type: 'spring',
-                stiffness: 380,
-                damping: 22,
-                delay: 0.12,
-              }}
-              aria-live="polite"
-              className="w-full mb-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white px-4 py-3 shadow-[0_8px_24px_rgba(249,115,22,0.3)] flex items-center justify-between gap-2.5 text-left active:scale-[0.985] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-                  <Sparkles className="w-5 h-5 text-white" strokeWidth={2.3} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-extrabold leading-tight tracking-tight">
-                    Новый уровень разблокирован!
-                  </p>
-                  <p className="text-[12px] font-semibold text-white/90 leading-snug mt-0.5">
-                    Уровень {leveledUpTo.level}: {leveledUpTo.title} · Посмотреть аватар
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-white/90 shrink-0" strokeWidth={2.4} />
-            </motion.button>
-          )}
+          {/* Streak Pill inside Summary */}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-100 dark:border-orange-500/25 text-xs font-bold text-orange-700 dark:text-orange-300 mb-4 tabular-nums">
+            <Flame
+              className="w-3.5 h-3.5 text-orange-500 fill-orange-500 shrink-0"
+              strokeWidth={2}
+            />
+            <span>
+              Серия: {effectiveStreakDays} {pluralizeDays(effectiveStreakDays)}
+            </span>
+          </div>
 
-          {/* Brief summary: Zone + Duration */}
+          {/* Brief summary: Zone + Duration & Exercises */}
           <div className="grid grid-cols-2 gap-2.5 text-left">
             <div className="bg-[#F8FAFC] dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 p-3">
               <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 mb-1">
@@ -432,30 +455,139 @@ export function WorkoutFinishScreen({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerLightHaptic();
-              onToggleFavorite();
-            }}
-            aria-pressed={isFavorite}
-            className={`mt-3.5 w-full h-11 rounded-2xl border text-[13.5px] font-bold inline-flex items-center justify-center gap-2 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
-              isFavorite
-                ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-600 dark:text-rose-400'
-                : 'bg-[#F8FAFC] dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                triggerLightHaptic();
+                onToggleFavorite();
+              }}
+              aria-pressed={isFavorite}
+              className={`h-11 rounded-2xl border text-[13px] font-bold inline-flex items-center justify-center gap-1.5 px-3 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+                isFavorite
+                  ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-600 dark:text-rose-400'
+                  : 'bg-[#F8FAFC] dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Heart
+                className={`w-4 h-4 shrink-0 transition-transform ${
+                  isFavorite
+                    ? 'fill-rose-500 text-rose-500 scale-105'
+                    : 'text-slate-400 dark:text-slate-400'
+                }`}
+                strokeWidth={2.2}
+              />
+              <span className="truncate">
+                {isFavorite ? 'В избранном' : 'В избранное'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleShareResult}
+              className="h-11 rounded-2xl border bg-[#F8FAFC] dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-[13px] font-bold inline-flex items-center justify-center gap-1.5 px-3 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            >
+              {isCopied ? (
+                <span className="text-orange-600 dark:text-orange-400 truncate">
+                  Скопировано! ✓
+                </span>
+              ) : (
+                <>
+                  <Share2
+                    className="w-4 h-4 text-orange-500 shrink-0"
+                    strokeWidth={2.2}
+                  />
+                  <span className="truncate">Поделиться</span>
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* Live 3D Avatar Evolution Progress Card */}
+        <motion.section
+          aria-label="Прогресс эволюции 3D-аватара"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
+        >
+          {didLevelUp && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{
+                type: 'spring',
+                stiffness: 380,
+                damping: 24,
+                delay: 0.12,
+              }}
+              aria-live="polite"
+              className="flex justify-center mb-2"
+            >
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-orange-500 text-white text-xs font-extrabold tracking-tight shadow-md shadow-orange-500/25">
+                ✨ Новый уровень аватара!
+              </span>
+            </motion.div>
+          )}
+
+          <div
+            className={`rounded-3xl p-4 shadow-sm transition-all ${
+              didLevelUp
+                ? 'ring-2 ring-orange-400/50 bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-200/90 dark:from-orange-950/45 dark:to-amber-950/30 dark:border-orange-500/40'
+                : 'bg-gradient-to-br from-white to-orange-50/60 border border-orange-100 dark:from-slate-800/95 dark:to-orange-950/20 dark:border-orange-500/25'
             }`}
           >
-            <Heart
-              className={`w-4 h-4 shrink-0 transition-transform ${
-                isFavorite
-                  ? 'fill-rose-500 text-rose-500 scale-105'
-                  : 'text-slate-400 dark:text-slate-400'
-              }`}
-              strokeWidth={2.2}
-            />
-            <span>{isFavorite ? 'В избранном' : 'В избранное'}</span>
-          </button>
-        </section>
+            <div className="flex items-center gap-3.5">
+              {/* 3D Avatar Portrait */}
+              <div className="w-16 h-16 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-700/80 overflow-hidden flex-shrink-0">
+                <img
+                  src={avatarImageUrl}
+                  alt={`3D-аватар · Уровень ${currentLevelInfo.level}: ${currentLevelInfo.title}`}
+                  className="w-full h-full object-cover object-top scale-125"
+                />
+              </div>
+
+              {/* Level Info & Smooth Animated Progress Bar */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug truncate">
+                    Уровень {currentLevelInfo.level}: {currentLevelInfo.title}
+                  </h2>
+                  <span className="text-[11.5px] font-bold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
+                    {animatedProgressPercent}%
+                  </span>
+                </div>
+
+                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 leading-snug">
+                  {currentLevelInfo.isMaxLevel ||
+                  currentLevelInfo.nextLevelWorkouts === null
+                    ? `${currentLevelInfo.completedWorkouts} ${pluralizeWorkoutsCount(currentLevelInfo.completedWorkouts)} · Макс. уровень`
+                    : `${currentLevelInfo.completedWorkouts} / ${currentLevelInfo.nextLevelWorkouts} до Уровня ${currentLevelInfo.level + 1}`}
+                </p>
+
+                <div
+                  className="mt-2.5 w-full h-2.5 rounded-full bg-orange-100/90 dark:bg-slate-700/80 overflow-hidden"
+                  role="progressbar"
+                  aria-label="Прогресс до следующего уровня аватара"
+                  aria-valuenow={animatedProgressPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="bg-orange-500 rounded-full h-2.5 transition-all duration-1000 ease-out"
+                    style={{ width: `${animatedProgressPercent}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {didLevelUp && (
+              <p className="mt-3 pt-2.5 border-t border-orange-200/70 dark:border-orange-500/25 text-[12.5px] font-bold text-orange-700 dark:text-orange-300 text-center leading-snug">
+                Ваш 3D-персонаж перешёл на новый этап эволюции!
+              </p>
+            )}
+          </div>
+        </motion.section>
 
         {/* Feeling Check-In */}
         <section
@@ -773,35 +905,30 @@ export function WorkoutFinishScreen({
         </section>
       </div>
 
-      {/* Bottom CTAs: "Поделиться результатом" & "На главную" */}
+      {/* Bottom CTAs: "На главную" & "Посмотреть аватар" */}
       <div className="pt-5 pb-2 space-y-2.5">
         <button
           type="button"
-          onClick={handleShareResult}
-          className="w-full h-[52px] rounded-2xl text-[15px] font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 flex items-center justify-center gap-2 shadow-[0_2px_12px_rgba(15,23,42,0.04)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+          onClick={onGoHome}
+          className="w-full h-[54px] rounded-2xl text-[15.5px] font-bold bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(249,115,22,0.28)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
         >
-          {isCopied ? (
-            <span style={{ color: accentText }}>Скопировано! ✓</span>
-          ) : (
-            <>
-              <Share2
-                className="w-[17px] h-[17px] shrink-0"
-                style={{ color: accentStrong }}
-                strokeWidth={2.2}
-              />
-              <span>Поделиться результатом</span>
-            </>
-          )}
+          <Home className="w-[18px] h-[18px]" strokeWidth={2.2} />
+          <span>На главную</span>
         </button>
 
         <button
           type="button"
-          onClick={onGoHome}
-          className="w-full h-[54px] rounded-2xl text-[15.5px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(15,23,42,0.14)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
-          style={{ backgroundColor: accentStrong }}
+          onClick={() => {
+            triggerLightHaptic();
+            onOpenAvatarEvolution();
+          }}
+          className="w-full h-[50px] rounded-2xl text-[14.5px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/80 flex items-center justify-center gap-2 shadow-xs active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
         >
-          <Home className="w-[18px] h-[18px]" strokeWidth={2.2} />
-          <span>На главную</span>
+          <Sparkles
+            className="w-[17px] h-[17px] text-orange-500 shrink-0"
+            strokeWidth={2.2}
+          />
+          <span>Посмотреть аватар</span>
         </button>
       </div>
     </motion.div>
