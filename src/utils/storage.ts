@@ -1,4 +1,11 @@
-import { BodySide, EnergyLevel, EquipmentId, WorkoutMode } from '../types/workout';
+import {
+  ALL_ZONES,
+  BodySide,
+  EnergyLevel,
+  EquipmentId,
+  QUICK_SCENARIOS,
+  WorkoutMode,
+} from '../types/workout';
 
 export type FeelingRating = 'much_better' | 'slightly_better' | 'no_change';
 
@@ -31,6 +38,7 @@ export interface SavedWorkoutRecord {
   dateISO: string;
   dayKey: string;
   title: string;
+  zoneId?: string;
   zoneName: string;
   mode: WorkoutMode;
   durationMinutes: number;
@@ -447,4 +455,125 @@ export function findMatchingFavorite(
       fav.exerciseIds.every((id, idx) => id === target.exerciseIds[idx])
   );
 }
+
+const ZONE_WORKOUT_COUNTS_KEY = 'bodyflow_zone_workouts_v1';
+
+export function getCanonicalZoneCountKey(zoneId: string): string {
+  const normalized = zoneId.trim().toLowerCase();
+  if (normalized === 'neck-front' || normalized === 'neck-back') {
+    return 'neck';
+  }
+  return normalized;
+}
+
+function resolveZoneCountKeyFromRecord(record: SavedWorkoutRecord): string | null {
+  if (record.zoneId && record.zoneId.trim()) {
+    return getCanonicalZoneCountKey(record.zoneId);
+  }
+
+  const normalizedName = record.zoneName.trim().toLowerCase();
+  if (!normalizedName) return null;
+
+  const matchedZone = ALL_ZONES.find(
+    (zone) => zone.name.trim().toLowerCase() === normalizedName
+  );
+  if (matchedZone) {
+    return getCanonicalZoneCountKey(matchedZone.id);
+  }
+
+  const matchedScenario = QUICK_SCENARIOS.find(
+    (scenario) =>
+      scenario.zoneLabel.trim().toLowerCase() === normalizedName ||
+      scenario.title.trim().toLowerCase() === normalizedName
+  );
+  if (matchedScenario) {
+    return getCanonicalZoneCountKey(matchedScenario.zoneId);
+  }
+
+  if (normalizedName.includes('шея')) return 'neck';
+  if (normalizedName.includes('поясниц')) return 'lower-back';
+  if (normalizedName.includes('верх спины') || normalizedName.includes('грудн')) {
+    return 'upper-back';
+  }
+  if (normalizedName.includes('плеч')) return 'shoulders';
+
+  return null;
+}
+
+function countZonesFromHistory(
+  history: SavedWorkoutRecord[]
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const record of history) {
+    const key = resolveZoneCountKeyFromRecord(record);
+    if (!key) continue;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export function saveZoneWorkoutCounts(counts: Record<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ZONE_WORKOUT_COUNTS_KEY, JSON.stringify(counts));
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
+
+export function loadZoneWorkoutCounts(
+  history: SavedWorkoutRecord[]
+): Record<string, number> {
+  const historyCounts = countZonesFromHistory(history);
+  if (typeof window === 'undefined') return historyCounts;
+
+  try {
+    const raw = window.localStorage.getItem(ZONE_WORKOUT_COUNTS_KEY);
+    if (!raw) {
+      if (Object.keys(historyCounts).length > 0) {
+        saveZoneWorkoutCounts(historyCounts);
+      }
+      return historyCounts;
+    }
+
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return historyCounts;
+    }
+
+    const merged: Record<string, number> = { ...historyCounts };
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        const canonicalKey = getCanonicalZoneCountKey(key);
+        merged[canonicalKey] = Math.max(
+          merged[canonicalKey] ?? 0,
+          Math.floor(value)
+        );
+      }
+    }
+    return merged;
+  } catch {
+    return historyCounts;
+  }
+}
+
+export function incrementZoneWorkoutCount(
+  prevCounts: Record<string, number>,
+  zoneId: string
+): Record<string, number> {
+  const key = getCanonicalZoneCountKey(zoneId);
+  if (!key) return prevCounts;
+  return {
+    ...prevCounts,
+    [key]: (prevCounts[key] ?? 0) + 1,
+  };
+}
+
+export function getZoneWorkoutCount(
+  counts: Record<string, number>,
+  zoneId: string
+): number {
+  return counts[getCanonicalZoneCountKey(zoneId)] ?? 0;
+}
+
 

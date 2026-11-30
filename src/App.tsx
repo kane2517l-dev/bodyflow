@@ -36,10 +36,13 @@ import {
   calculateStreakDays,
   findMatchingFavorite,
   getLocalDayKey,
+  incrementZoneWorkoutCount,
   loadFavoriteWorkouts,
   loadWorkoutHistory,
+  loadZoneWorkoutCounts,
   saveFavoriteWorkouts,
   saveWorkoutHistory,
+  saveZoneWorkoutCounts,
 } from './utils/storage';
 import {
   GeneratedWorkout,
@@ -116,6 +119,9 @@ export default function App() {
   const [workoutHistory, setWorkoutHistory] = useState<SavedWorkoutRecord[]>(
     () => loadWorkoutHistory()
   );
+  const [zoneWorkoutCounts, setZoneWorkoutCounts] = useState<
+    Record<string, number>
+  >(() => loadZoneWorkoutCounts(loadWorkoutHistory()));
   const [unlockedAchievements, setUnlockedAchievements] =
     useState<StoredUnlockedAchievements>(() => {
       const initialHistory = loadWorkoutHistory();
@@ -338,7 +344,7 @@ export default function App() {
   };
 
   const handleWorkoutFinished = (
-    _workout: GeneratedWorkout,
+    workout: GeneratedWorkout,
     speakFinish = true
   ) => {
     if (bgAudioRef.current) {
@@ -352,6 +358,12 @@ export default function App() {
     setCompletedWorkoutsCount(nextCount);
     const nextLevel = getSilhouetteLevelInfo(nextCount);
     setLeveledUpTo(nextLevel.level > prevLevel.level ? nextLevel : null);
+
+    setZoneWorkoutCounts((prev) => {
+      const next = incrementZoneWorkoutCount(prev, workout.zoneId);
+      saveZoneWorkoutCounts(next);
+      return next;
+    });
 
     setShouldSpeakFinish(speakFinish);
     setFinishedRecordId(null);
@@ -387,6 +399,7 @@ export default function App() {
             dateISO: nowISO,
             dayKey: getLocalDayKey(now),
             title: generatedWorkout.title,
+            zoneId: generatedWorkout.zoneId,
             zoneName: generatedWorkout.zoneName,
             mode: generatedWorkout.mode,
             durationMinutes: generatedWorkout.durationMinutes,
@@ -526,6 +539,7 @@ export default function App() {
                     side={side}
                     selectedZoneId={selectedZone?.id ?? null}
                     completedWorkouts={completedWorkoutsCount}
+                    zoneWorkoutCounts={zoneWorkoutCounts}
                     onChangeSide={setSide}
                     onSelectZone={handleSelectZone}
                     onOpenAvatarEvolution={() => setIsAvatarEvolutionOpen(true)}

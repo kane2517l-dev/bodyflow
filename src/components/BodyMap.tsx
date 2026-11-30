@@ -13,12 +13,15 @@ import {
   formatLevelProgressText,
   getSilhouetteLevelInfo,
 } from '../utils/silhouetteEvolution';
+import { triggerLightHaptic } from '../utils/sound';
+import { getZoneWorkoutCount } from '../utils/storage';
 
 interface BodyMapProps {
   mode: WorkoutMode;
   side: BodySide;
   selectedZoneId: string | null;
   completedWorkouts: number;
+  zoneWorkoutCounts?: Record<string, number>;
   onChangeSide: (side: BodySide) => void;
   onSelectZone: (zone: BodyZone) => void;
   onOpenAvatarEvolution: () => void;
@@ -337,6 +340,7 @@ export function BodyMap({
   side,
   selectedZoneId,
   completedWorkouts,
+  zoneWorkoutCounts = {},
   onChangeSide,
   onSelectZone,
   onOpenAvatarEvolution,
@@ -351,6 +355,15 @@ export function BodyMap({
     zones.find((z) => z.id === hoveredZoneId) ??
     zones.find((z) => z.id === selectedZoneId) ??
     null;
+
+  const activeZoneCount = activeZone
+    ? getZoneWorkoutCount(zoneWorkoutCounts, activeZone.id)
+    : 0;
+
+  const handleZoneTap = (zone: BodyZone) => {
+    triggerLightHaptic();
+    onSelectZone(zone);
+  };
 
   const activeTextColor =
     mode === 'sos'
@@ -367,8 +380,12 @@ export function BodyMap({
       {/* Top bar inside card: guidance / active zone + Front/Back switcher */}
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-1">
-            {activeZone ? 'Выбранная зона' : 'Выберите зону на теле'}
+          <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-1 tabular-nums">
+            {activeZone
+              ? activeZoneCount > 0
+                ? `Выбранная зона · выполнено ${activeZoneCount}`
+                : 'Выбранная зона'
+              : 'Выберите зону на теле'}
           </p>
           <p
             className="text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug transition-colors"
@@ -525,6 +542,11 @@ export function BodyMap({
                 const zone = zones.find((z) => z.id === spec.id);
                 if (!zone) return null;
 
+                const zoneCount = getZoneWorkoutCount(
+                  zoneWorkoutCounts,
+                  zone.id
+                );
+                const isWorked = zoneCount > 0;
                 const isHovered = hoveredZoneId === zone.id;
                 const isSelected = selectedZoneId === zone.id;
                 const isHighlighted = isHovered || isSelected;
@@ -533,35 +555,72 @@ export function BodyMap({
                   ? theme.hex
                   : isHovered
                     ? theme.hexLight
-                    : 'var(--bf-zone-fill)';
+                    : isWorked
+                      ? theme.hexLight
+                      : 'var(--bf-zone-fill)';
 
-                const fillOpacity = isSelected ? 0.85 : isHovered ? 1 : 0.72;
+                const fillOpacity = isSelected
+                  ? 0.85
+                  : isHovered
+                    ? 1
+                    : isWorked
+                      ? 0.55
+                      : 0.72;
 
-                const strokeColor = isHighlighted ? theme.hex : 'var(--bf-zone-stroke)';
-                const strokeOpacity = isHighlighted ? 1 : 0.45;
-                const strokeWidth = isHighlighted ? 1.65 : 1;
+                const strokeColor = isHighlighted
+                  ? theme.hex
+                  : isWorked
+                    ? theme.hex
+                    : 'var(--bf-zone-stroke)';
+                const strokeOpacity = isHighlighted
+                  ? 1
+                  : isWorked
+                    ? 0.55
+                    : 0.45;
+                const strokeWidth = isHighlighted ? 1.65 : isWorked ? 1.15 : 1;
 
                 const isLeft = spec.labelSide === 'left';
                 const labelX = isLeft ? 88 : 272;
                 const lineStartX = isLeft ? 94 : 266;
+
+                const isMultiLineLabel = zone.shortLabel.length > 1;
+                const countText = zoneCount > 99 ? '99+' : String(zoneCount);
+                const badgeWidth =
+                  countText.length === 1 ? 24 : countText.length === 2 ? 29 : 35;
+                const badgeX = isLeft ? labelX - badgeWidth : labelX;
+                const badgeY = isMultiLineLabel
+                  ? spec.labelY + 14
+                  : spec.labelY + 8;
+
+                const hitboxTop = isMultiLineLabel
+                  ? spec.labelY - 17
+                  : spec.labelY - 15;
+                const hitboxBottom = isWorked
+                  ? badgeY + 18
+                  : spec.labelY + 17;
+                const hitboxHeight = hitboxBottom - hitboxTop;
 
                 return (
                   <g
                     key={zone.id}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Выбрать зону: ${zone.name}`}
+                    aria-label={
+                      isWorked
+                        ? `Выбрать зону: ${zone.name} (выполнено тренировок: ${zoneCount})`
+                        : `Выбрать зону: ${zone.name}`
+                    }
                     aria-pressed={isSelected}
                     className="cursor-pointer outline-none group"
                     onMouseEnter={() => setHoveredZoneId(zone.id)}
                     onMouseLeave={() => setHoveredZoneId(null)}
                     onFocus={() => setHoveredZoneId(zone.id)}
                     onBlur={() => setHoveredZoneId(null)}
-                    onClick={() => onSelectZone(zone)}
+                    onClick={() => handleZoneTap(zone)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        onSelectZone(zone);
+                        handleZoneTap(zone);
                       }
                     }}
                   >
@@ -589,7 +648,14 @@ export function BodyMap({
                       y1={spec.labelY}
                       x2={spec.anchorX}
                       y2={spec.anchorY}
-                      stroke={isHighlighted ? theme.hex : 'var(--bf-callout-line)'}
+                      stroke={
+                        isHighlighted
+                          ? theme.hex
+                          : isWorked
+                            ? theme.hex
+                            : 'var(--bf-callout-line)'
+                      }
+                      strokeOpacity={isHighlighted ? 1 : isWorked ? 0.55 : 1}
                       strokeWidth={isHighlighted ? 1.4 : 1}
                       strokeDasharray={isHighlighted ? undefined : '2 2.5'}
                       style={{ transition: 'stroke 160ms ease' }}
@@ -599,25 +665,31 @@ export function BodyMap({
                     <circle
                       cx={spec.anchorX}
                       cy={spec.anchorY}
-                      r={isHighlighted ? 3.5 : 2.5}
+                      r={isHighlighted ? 3.5 : isWorked ? 3 : 2.5}
                       fill={
                         isSelected
                           ? '#FFFFFF'
-                          : isHovered
+                          : isHovered || isWorked
                             ? theme.hex
                             : 'var(--bf-zone-stroke)'
                       }
-                      stroke={isSelected ? theme.hex : 'var(--bf-zone-fill)'}
-                      strokeWidth={isSelected ? 1.8 : 1}
+                      stroke={
+                        isSelected
+                          ? theme.hex
+                          : isWorked
+                            ? '#FFFFFF'
+                            : 'var(--bf-zone-fill)'
+                      }
+                      strokeWidth={isSelected ? 1.8 : isWorked ? 1.2 : 1}
                       style={{ transition: 'all 160ms ease' }}
                     />
 
-                    {/* Generous invisible tap hitbox over label */}
+                    {/* Generous invisible tap hitbox over label & worked counter */}
                     <rect
                       x={isLeft ? 0 : 266}
-                      y={spec.labelY - 17}
+                      y={hitboxTop}
                       width="94"
-                      height="34"
+                      height={hitboxHeight}
                       rx="8"
                       fill={isHighlighted ? theme.hexSoftBg : 'transparent'}
                       style={{ transition: 'fill 160ms ease' }}
@@ -627,14 +699,16 @@ export function BodyMap({
                     <text
                       x={labelX}
                       y={
-                        zone.shortLabel.length > 1
-                          ? spec.labelY - 3
-                          : spec.labelY + 3.5
+                        isMultiLineLabel ? spec.labelY - 3 : spec.labelY + 3.5
                       }
                       textAnchor={isLeft ? 'end' : 'start'}
                       fontSize="11"
                       fontWeight={isHighlighted ? '700' : '600'}
-                      fill={isHighlighted ? activeTextColor : 'var(--bf-callout-text)'}
+                      fill={
+                        isHighlighted
+                          ? activeTextColor
+                          : 'var(--bf-callout-text)'
+                      }
                       style={{ transition: 'fill 160ms ease' }}
                     >
                       {zone.shortLabel.map((line, lineIdx) => (
@@ -647,6 +721,47 @@ export function BodyMap({
                         </tspan>
                       ))}
                     </text>
+
+                    {/* Worked-zone completed workouts counter badge */}
+                    {isWorked && (
+                      <g aria-hidden="true">
+                        <rect
+                          x={badgeX}
+                          y={badgeY}
+                          width={badgeWidth}
+                          height={14}
+                          rx={7}
+                          fill={isSelected ? theme.hex : theme.hexSoftBg}
+                          stroke={isSelected ? theme.hex : theme.hexLight}
+                          strokeWidth="0.9"
+                          style={{
+                            transition: 'fill 160ms ease, stroke 160ms ease',
+                          }}
+                        />
+                        <path
+                          d={`M ${badgeX + 5.2} ${badgeY + 7.1} L ${badgeX + 7.1} ${badgeY + 9} L ${badgeX + 10.5} ${badgeY + 5.2}`}
+                          fill="none"
+                          stroke={isSelected ? '#FFFFFF' : theme.hex}
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <text
+                          x={badgeX + 13.3}
+                          y={badgeY + 10.1}
+                          textAnchor="start"
+                          fontSize="8.5"
+                          fontWeight="700"
+                          fill={isSelected ? '#FFFFFF' : activeTextColor}
+                          style={{
+                            fontVariantNumeric: 'tabular-nums',
+                            transition: 'fill 160ms ease',
+                          }}
+                        >
+                          {countText}
+                        </text>
+                      </g>
+                    )}
                   </g>
                 );
               })}
