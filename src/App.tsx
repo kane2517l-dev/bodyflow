@@ -475,7 +475,12 @@ export default function App() {
       registerBackgroundMusicElement(bgAudioRef.current, BG_MUSIC_BASE_VOLUME);
     }
 
-    if (isVoiceEnabled) {
+    const isFullBodyIntro =
+      generatedWorkout.zoneId === 'full-body' && isVoiceEnabled;
+
+    if (isFullBodyIntro) {
+      unlockVoiceAudio();
+    } else if (isVoiceEnabled) {
       const firstExercise = generatedWorkout.items[0]?.exercise;
       const startCues = firstExercise
         ? [VOICE_CUES.start, getExerciseVoiceCue(firstExercise)]

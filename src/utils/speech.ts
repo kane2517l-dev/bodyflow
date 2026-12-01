@@ -24,6 +24,10 @@ export const VOICE_CUES = {
     ids: ['voice-start'],
     fallbackText: 'Начинаем.',
   },
+  introFullBody: {
+    ids: ['voice-intro-fullbody'],
+    fallbackText: '',
+  },
   voiceOn: {
     ids: ['voice-voice-on'],
     fallbackText: 'Голос включён.',
@@ -404,6 +408,7 @@ export function unlockVoiceAudio(): void {
           }
         })
         .catch(() => {
+          if (audio.src !== SILENT_WAV_DATA_URI) return;
           isCoachAudioUnlocked = false;
           audio.volume = 1.0;
         });
@@ -602,6 +607,152 @@ export function playVoiceSequence(cues: VoiceCue[]): void {
 
 export function playVoiceCue(cue: VoiceCue): void {
   playVoiceSequence([cue]);
+}
+
+export type VoiceMp3Outcome = 'ended' | 'error' | 'cancelled';
+
+const INTRO_LOAD_STALL_TIMEOUT_MS = 5000;
+
+/**
+ * Plays a single pre-recorded Cloudinary MP3 by Public ID (without speechSynthesis fallback),
+ * applying smooth background music ducking and reporting whether it ended naturally,
+ * failed to load/play, or was cancelled.
+ *
+ * Returns a token-scoped cancel function that stops playback only if this clip is still active.
+ */
+export function playVoiceMp3Once(
+  voiceId: string,
+  onComplete: (outcome: VoiceMp3Outcome) => void
+): () => void {
+  const url = getVoiceClipUrl(voiceId);
+
+  activePlaybackToken += 1;
+  const token = activePlaybackToken;
+
+  stopCoachAudioElement();
+  cancelSpeechSynthesis();
+
+  if (failedVoiceUrls.has(url)) {
+    onComplete('error');
+    return () => {};
+  }
+
+  const audio = getCoachAudioElement();
+  if (!audio) {
+    onComplete('error');
+    return () => {};
+  }
+
+  setMusicDucking(true);
+
+  let settled = false;
+  let loadStallTimerId: number | null = null;
+
+  const clearLoadStallTimer = () => {
+    if (loadStallTimerId !== null) {
+      window.clearTimeout(loadStallTimerId);
+      loadStallTimerId = null;
+    }
+  };
+
+  const cleanupListeners = () => {
+    clearLoadStallTimer();
+    audio.onended = null;
+    audio.onerror = null;
+    audio.onplaying = null;
+    if (activeClipCleanup === cancelActiveClip) {
+      activeClipCleanup = null;
+    }
+  };
+
+  const finish = (outcome: VoiceMp3Outcome) => {
+    if (settled) return;
+    settled = true;
+    cleanupListeners();
+
+    // Notify caller BEFORE un-ducking so chained follow-up cues (e.g. exercise name)
+    // can seamlessly keep music ducked without a brief volume spike in between.
+    onComplete(outcome);
+
+    if (token === activePlaybackToken) {
+      setMusicDucking(false);
+    }
+  };
+
+  const cancelActiveClip = () => {
+    finish('cancelled');
+  };
+
+  activeClipCleanup = cancelActiveClip;
+
+  audio.onplaying = () => {
+    clearLoadStallTimer();
+  };
+
+  audio.onended = () => {
+    finish('ended');
+  };
+
+  audio.onerror = () => {
+    if (token === activePlaybackToken) {
+      failedVoiceUrls.add(url);
+    }
+    finish('error');
+  };
+
+  loadStallTimerId = window.setTimeout(() => {
+    if (!settled && token === activePlaybackToken && audio.currentTime === 0) {
+      try {
+        audio.pause();
+      } catch {
+        // Ignore pause errors
+      }
+      finish('error');
+    }
+  }, INTRO_LOAD_STALL_TIMEOUT_MS);
+
+  try {
+    audio.pause();
+    audio.volume = 1.0;
+    audio.src = url;
+    audio.currentTime = 0;
+
+    const playPromise = audio.play();
+    isCoachAudioUnlocked = true;
+
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err: unknown) => {
+        const errName =
+          err instanceof Error
+            ? err.name
+            : typeof err === 'object' && err !== null && 'name' in err
+              ? String((err as { name?: unknown }).name)
+              : '';
+
+        if (errName === 'AbortError') {
+          finish('cancelled');
+          return;
+        }
+
+        if (errName === 'NotSupportedError') {
+          failedVoiceUrls.add(url);
+        }
+
+        finish('error');
+      });
+    }
+  } catch {
+    finish('error');
+  }
+
+  return () => {
+    if (settled) return;
+    settled = true;
+    cleanupListeners();
+    if (token === activePlaybackToken) {
+      stopVoice();
+    }
+  };
 }
 
 /**

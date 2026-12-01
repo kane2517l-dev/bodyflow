@@ -32,6 +32,7 @@ import {
   getExerciseVoiceCue,
   getSetVoiceCue,
   playVoiceCue,
+  playVoiceMp3Once,
   playVoiceSequence,
   registerBackgroundMusicElement,
   stopVoice,
@@ -118,6 +119,10 @@ export function WorkoutPlayer({
   const [secondsLeft, setSecondsLeft] = useState(initialDuration);
   const [phaseTotalSeconds, setPhaseTotalSeconds] = useState(initialDuration);
 
+  const isFullBodyWorkout = workout.zoneId === 'full-body';
+  const [isIntroPreparing, setIsIntroPreparing] = useState<boolean>(
+    () => isFullBodyWorkout && isVoiceEnabled
+  );
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isMusicEnabled, setIsMusicEnabled] = useState<boolean>(() =>
@@ -130,6 +135,8 @@ export function WorkoutPlayer({
 
   const completedNotifiedRef = useRef(false);
   const initialMountHandledRef = useRef(false);
+  const firstExerciseRef = useRef(workout.items[0]?.exercise ?? null);
+  firstExerciseRef.current = workout.items[0]?.exercise ?? null;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const localAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioRef = bgAudioRef ?? localAudioRef;
@@ -367,12 +374,50 @@ export function WorkoutPlayer({
     }
   }, [phase, onComplete, workout]);
 
-  // Immediately stop voice output on pause, exit modal, mute, or voice toggle off
+  // Immediately stop voice output and clear intro wait on pause, exit modal, mute, or voice toggle off
   useEffect(() => {
     if (isPaused || isExitConfirmOpen || isMuted || !isVoiceEnabled) {
       stopVoice();
+      setIsIntroPreparing(false);
     }
   }, [isPaused, isExitConfirmOpen, isMuted, isVoiceEnabled]);
+
+  // Special full-body scenario voice greeting ("Приготовьтесь" phase before countdown starts)
+  useEffect(() => {
+    if (!isIntroPreparing) return;
+    if (!isVoiceActiveRef.current || isPausedOrDialogRef.current) {
+      setIsIntroPreparing(false);
+      return;
+    }
+
+    const cancelIntro = playVoiceMp3Once(
+      VOICE_CUES.introFullBody.ids[0],
+      (outcome) => {
+        if (outcome === 'cancelled') return;
+
+        setIsIntroPreparing(false);
+
+        if (!isVoiceActiveRef.current || isPausedOrDialogRef.current) return;
+
+        const firstExercise = firstExerciseRef.current;
+        if (outcome === 'ended') {
+          if (firstExercise) {
+            speakCues([getExerciseVoiceCue(firstExercise)]);
+          }
+        } else {
+          // Missing MP3 or load error -> immediately fall back to standard start without blocking timer
+          const fallbackCues = firstExercise
+            ? [VOICE_CUES.start, getExerciseVoiceCue(firstExercise)]
+            : [VOICE_CUES.start];
+          speakCues(fallbackCues);
+        }
+      }
+    );
+
+    return () => {
+      cancelIntro();
+    };
+  }, [isIntroPreparing, speakCues]);
 
   // Voice coach: announce exercise start and rest transitions via Cloudinary MP3 queue
   useEffect(() => {
@@ -381,7 +426,7 @@ export function WorkoutPlayer({
 
     // On initial mount right after clicking "Начать тренировку", App.tsx already
     // queued [VOICE_CUES.start, firstExerciseCue] synchronously inside the user gesture
-    // to unlock iOS/Android audio — skip re-announcing exercise 0 here.
+    // (or the full-body intro effect handles exercise 0) — skip re-announcing exercise 0 here.
     if (!initialMountHandledRef.current && exerciseIndex === 0 && phase === 'work') {
       initialMountHandledRef.current = true;
       return;
@@ -445,6 +490,7 @@ export function WorkoutPlayer({
   // Determine whether the countdown timer should actively tick
   const isTimerActive =
     phase !== 'completed' &&
+    !isIntroPreparing &&
     !isPaused &&
     !isExitConfirmOpen &&
     (phase === 'rest' || !isFitness);
@@ -628,6 +674,10 @@ export function WorkoutPlayer({
 
   const handlePrevious = () => {
     unlockAudio();
+    if (isIntroPreparing) {
+      stopVoice();
+      setIsIntroPreparing(false);
+    }
 
     if (phase === 'rest') {
       if (!isMutedRef.current) playPhaseChangeBeep();
@@ -667,6 +717,10 @@ export function WorkoutPlayer({
 
   const handleSkip = () => {
     unlockAudio();
+    if (isIntroPreparing) {
+      stopVoice();
+      setIsIntroPreparing(false);
+    }
 
     if (phase === 'rest') {
       if (isFitness && restTarget === 'next-set') {
@@ -737,11 +791,13 @@ export function WorkoutPlayer({
     ? isPaused
       ? 'Отдых · пауза'
       : 'Отдых'
-    : isFitness
-      ? `Подход ${currentSet}/${totalSets}`
-      : isPaused
-        ? 'Пауза'
-        : 'Работа';
+    : isIntroPreparing
+      ? 'Приготовьтесь'
+      : isFitness
+        ? `Подход ${currentSet}/${totalSets}`
+        : isPaused
+          ? 'Пауза'
+          : 'Работа';
 
   const fitnessRepsText = currentExercise?.reps ?? '3 x 12';
   const techniqueDescription = currentExercise
@@ -1265,6 +1321,8 @@ export function WorkoutPlayer({
                 <button
                   type="button"
                   onClick={() => {
+                    stopVoice();
+                    setIsIntroPreparing(false);
                     if (audioRef.current) {
                       audioRef.current.pause();
                       audioRef.current.currentTime = 0;
