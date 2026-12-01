@@ -2,6 +2,8 @@ import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Heart,
   Mic,
   MicOff,
@@ -14,7 +16,6 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { MODE_THEMES } from '../types/workout';
 import { GeneratedWorkout } from '../utils/workoutGenerator';
 import {
   playCountdownBeep,
@@ -125,6 +126,7 @@ export function WorkoutPlayer({
   const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
   const [mediaStage, setMediaStage] = useState<'video' | 'image' | 'svg'>('video');
   const [restQuote, setRestQuote] = useState<string>(() => getRandomQuote());
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
   const completedNotifiedRef = useRef(false);
   const initialMountHandledRef = useRef(false);
@@ -148,15 +150,27 @@ export function WorkoutPlayer({
 
   const currentItem = workout.items[exerciseIndex];
   const currentExercise = currentItem?.exercise;
-  const fileName = currentExercise
-    ? currentExercise.id.replace('-', '_-_')
-    : '';
   const nextItem = workout.items[exerciseIndex + 1] ?? null;
   const totalSets = parseSetsCount(currentExercise?.reps ?? null);
 
+  // During rest, preview the upcoming exercise in the same media frame
+  const displayExercise =
+    phase === 'rest'
+      ? isFitness && restTarget === 'next-set'
+        ? currentExercise
+        : nextItem?.exercise ?? currentExercise
+      : currentExercise;
+  const displayFileName = displayExercise
+    ? displayExercise.id.replace('-', '_-_')
+    : '';
+
   useEffect(() => {
     setMediaStage('video');
-  }, [currentExercise?.id]);
+  }, [displayExercise?.id]);
+
+  useEffect(() => {
+    setIsDescriptionExpanded(false);
+  }, [exerciseIndex, phase]);
 
   useEffect(() => {
     if (phase === 'rest') {
@@ -171,21 +185,14 @@ export function WorkoutPlayer({
     } else {
       videoRef.current.play().catch(() => {});
     }
-  }, [isPaused, isExitConfirmOpen, mediaStage, phase, currentExercise?.id]);
+  }, [isPaused, isExitConfirmOpen, mediaStage, phase, displayExercise?.id]);
 
-  const theme = MODE_THEMES[workout.mode];
   const accentStrong =
     workout.mode === 'sos'
       ? '#EA580C'
       : workout.mode === 'stretch'
         ? '#059669'
         : '#2563EB';
-  const accentText =
-    workout.mode === 'sos'
-      ? 'var(--bf-sos-text)'
-      : workout.mode === 'stretch'
-        ? 'var(--bf-stretch-text)'
-        : 'var(--bf-fitness-text)';
 
   // Unlock Web Audio & warm up speech voices on mount, stop speech & reset music on unmount
   useEffect(() => {
@@ -543,15 +550,6 @@ export function WorkoutPlayer({
     }
   };
 
-  const handleTestVoice = () => {
-    unlockAudio();
-    isMutedRef.current = false;
-    isVoiceEnabledRef.current = true;
-    setIsMuted(false);
-    onChangeVoiceEnabled(true);
-    playVoiceCue(VOICE_CUES.voiceOn);
-  };
-
   const handleToggleMusic = () => {
     unlockAudio();
     const nextEnabled = !isMusicEnabled;
@@ -714,22 +712,50 @@ export function WorkoutPlayer({
     setSecondsLeft(nextDuration);
   };
 
-  // Circular timer SVG math
-  const ringRadius = 62;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringProgress =
+  // Compact glassmorphic timer SVG math
+  const isRestPhase = phase === 'rest';
+  const compactRingRadius = 16;
+  const compactRingCircumference = 2 * Math.PI * compactRingRadius;
+  const timedRingProgress =
     phaseTotalSeconds > 0
       ? Math.max(0, Math.min(1, secondsLeft / phaseTotalSeconds))
       : 0;
-  const ringDashOffset = ringCircumference * (1 - ringProgress);
+  const compactRingProgress =
+    !isRestPhase && isFitness
+      ? totalSets > 0
+        ? Math.max(0, Math.min(1, currentSet / totalSets))
+        : 1
+      : timedRingProgress;
+  const compactRingDashOffset =
+    compactRingCircumference * (1 - compactRingProgress);
   const isFinalCountdown =
-    (phase === 'rest' || !isFitness) && secondsLeft > 0 && secondsLeft <= 3;
+    (isRestPhase || !isFitness) && secondsLeft > 0 && secondsLeft <= 3;
+
+  // Emerald-teal accent during Rest, warm orange (#F97316) during Work
+  const timerAccentStroke = isRestPhase ? '#10B981' : '#F97316';
+  const phaseBadgeLabel = isRestPhase
+    ? isPaused
+      ? 'Отдых · пауза'
+      : 'Отдых'
+    : isFitness
+      ? `Подход ${currentSet}/${totalSets}`
+      : isPaused
+        ? 'Пауза'
+        : 'Работа';
+
+  const fitnessRepsText = currentExercise?.reps ?? '3 x 12';
+  const techniqueDescription = currentExercise
+    ? currentExercise.cues.join(' ')
+    : '';
 
   // Overall progress bar percentage
   const overallProgress =
     phase === 'completed'
       ? 100
-      : Math.round(((exerciseIndex + (phase === 'rest' ? 0.5 : 0.15)) / totalExercises) * 100);
+      : Math.round(
+          ((exerciseIndex + (phase === 'rest' ? 0.5 : 0.15)) / totalExercises) *
+            100
+        );
 
   if (phase === 'completed') {
     return null;
@@ -741,7 +767,7 @@ export function WorkoutPlayer({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 12 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="flex-1 flex flex-col min-h-dvh sm:min-h-[740px] bg-[var(--bf-bg-app)] dark:bg-slate-900 relative transition-colors"
+      className="min-h-[100dvh] sm:min-h-[740px] flex-1 flex flex-col justify-between bg-[var(--bf-bg-app)] dark:bg-slate-900 relative transition-colors"
     >
       {/* Background workout music (fallback if not provided by App) */}
       {!bgAudioRef && (
@@ -754,9 +780,9 @@ export function WorkoutPlayer({
         />
       )}
 
-      {/* 1. Top Bar: Close, Favorite, Exercise Progress + Bar, Music, Voice, Mute */}
-      <header className="sticky top-0 z-20 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-3 sm:px-4 pt-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
-        <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-2.5">
+      {/* 1. Compact Top Bar: Close, Favorite, Exercise Progress + Bar, Music, Voice, Mute */}
+      <header className="sticky top-0 z-20 shrink-0 bg-[#F8FAFC]/95 dark:bg-slate-900/95 backdrop-blur-md px-3 sm:px-4 pt-2.5 pb-2 border-b border-slate-200/70 dark:border-slate-800 transition-colors">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-2">
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
@@ -800,7 +826,7 @@ export function WorkoutPlayer({
               Упражнение {exerciseIndex + 1} из {totalExercises}
             </p>
             <p className="text-[11px] sm:text-[11.5px] font-semibold text-slate-400 dark:text-slate-400 truncate">
-              {phase === 'rest' ? 'Отдых' : workout.title}
+              {isRestPhase ? 'Отдых' : workout.title}
             </p>
           </div>
 
@@ -897,7 +923,7 @@ export function WorkoutPlayer({
         >
           <motion.div
             className="h-full rounded-full"
-            style={{ backgroundColor: accentStrong }}
+            style={{ backgroundColor: isRestPhase ? '#10B981' : '#F97316' }}
             initial={false}
             animate={{ width: `${overallProgress}%` }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
@@ -905,315 +931,253 @@ export function WorkoutPlayer({
         </div>
       </header>
 
-      {/* 2. Center Screen: Visual Placeholder + Name + Cues + Timer */}
-      <main className="flex-1 flex flex-col justify-between px-4 pt-3.5 pb-4 gap-3.5">
-        <AnimatePresence mode="wait">
-          {phase === 'rest' ? (
-            <motion.div
-              key={`rest-${exerciseIndex}-${currentSet}`}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 flex flex-col justify-between gap-4"
-            >
-              {/* Calm Rest Visual & Circular Countdown */}
-              <div className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_16px_rgba(0,0,0,0.28)] p-5 flex flex-col items-center text-center">
-                <p
-                  className="text-xs font-extrabold tracking-wide mb-1"
-                  style={{ color: accentText }}
-                >
+      {/* 2. Single-Screen Center Content: Media + Floating Glass Timer + Compact Description */}
+      <main className="flex-1 flex flex-col justify-start px-3.5 sm:px-4 pt-2.5 pb-2 gap-2.5 min-h-0">
+        {/* Media Frame with Embedded Bottom-Left Glass Timer */}
+        {displayExercise && (
+          <div
+            className={`relative w-full aspect-[4/3] max-h-[42dvh] sm:max-h-[320px] rounded-[22px] border shadow-[0_2px_14px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.28)] overflow-hidden shrink-0 transition-colors ${
+              isRestPhase
+                ? 'border-emerald-200/80 dark:border-emerald-500/35'
+                : 'border-slate-200/80 dark:border-slate-700/80'
+            } ${
+              mediaStage === 'svg'
+                ? 'bg-white dark:bg-slate-800/90'
+                : 'bg-white'
+            }`}
+          >
+            {mediaStage === 'video' ? (
+              <video
+                key={displayExercise.id}
+                ref={videoRef}
+                src={`${CLOUDINARY_VIDEO_URL}/${displayFileName}.mp4`}
+                autoPlay
+                loop
+                muted
+                playsInline
+                onError={() => setMediaStage('image')}
+                className={`w-full h-full object-contain p-2 transition-opacity duration-200 ${
+                  isRestPhase ? 'opacity-85' : 'opacity-100'
+                }`}
+              />
+            ) : mediaStage === 'image' ? (
+              <img
+                key={displayExercise.id}
+                src={`${CLOUDINARY_BASE_URL}/${displayFileName}`}
+                alt={displayExercise.name}
+                referrerPolicy="no-referrer"
+                onError={() => setMediaStage('svg')}
+                className={`w-full h-full object-contain p-2 transition-opacity duration-200 ${
+                  isRestPhase ? 'opacity-85' : 'opacity-100'
+                }`}
+              />
+            ) : (
+              <motion.div
+                key={`fallback-${displayExercise.id}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2 }}
+                className="w-full h-full"
+              >
+                <ExerciseVisualizer
+                  exercise={displayExercise}
+                  mode={workout.mode}
+                  isPaused={isPaused || isExitConfirmOpen}
+                  currentSet={currentSet}
+                  totalSets={totalSets}
+                  embedded
+                />
+              </motion.div>
+            )}
+
+            {/* Subtle top-left badge during Rest to clarify upcoming preview */}
+            {isRestPhase && (
+              <div className="absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 dark:bg-emerald-950/80 backdrop-blur-md border border-emerald-200/80 dark:border-emerald-500/35 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shadow-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span>
                   {isFitness && restTarget === 'next-set'
-                    ? 'Отдых между подходами'
-                    : 'Восстановление'}
-                </p>
-                <h2 className="text-[22px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mb-4">
-                  Отдых
-                </h2>
+                    ? `Далее · подход ${currentSet + 1}/${totalSets}`
+                    : 'Далее'}
+                </span>
+              </div>
+            )}
 
-                {/* Circular Countdown Timer */}
-                <div className="relative w-[156px] h-[156px] flex items-center justify-center mb-2">
-                  <svg
-                    viewBox="0 0 144 144"
-                    className="w-full h-full -rotate-90"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="72"
-                      cy="72"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="var(--bf-ring-track)"
-                      strokeWidth="8"
-                    />
-                    <circle
-                      cx="72"
-                      cy="72"
-                      r={ringRadius}
-                      fill="none"
-                      stroke={isFinalCountdown ? '#F97316' : accentStrong}
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      strokeDashoffset={ringDashOffset}
-                      style={{
-                        transition: 'stroke-dashoffset 320ms linear, stroke 180ms ease',
-                      }}
-                    />
-                  </svg>
-
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span
-                      className={`text-[36px] font-extrabold tabular-nums tracking-tight leading-none transition-colors ${
-                        isFinalCountdown
-                          ? 'text-[#EA580C] dark:text-orange-400'
-                          : 'text-slate-900 dark:text-slate-50'
-                      }`}
-                    >
-                      {formatTime(secondsLeft)}
-                    </span>
-                    <span className="text-[11.5px] font-semibold text-slate-400 dark:text-slate-400 mt-1">
-                      {isPaused ? 'На паузе' : 'Спокойный вдох'}
-                    </span>
-                  </div>
-                </div>
+            {/* Floating Glassmorphic Timer Capsule (Bottom-Left over Media) */}
+            <div className="absolute bottom-3 left-3 z-20 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-white/70 dark:border-slate-700/70 shadow-lg rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+              {/* Compact SVG Progress Ring */}
+              <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+                <svg
+                  viewBox="0 0 40 40"
+                  className="w-full h-full -rotate-90"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="20"
+                    cy="20"
+                    r={compactRingRadius}
+                    fill="none"
+                    stroke="rgba(148, 163, 184, 0.28)"
+                    strokeWidth="3.5"
+                  />
+                  <circle
+                    cx="20"
+                    cy="20"
+                    r={compactRingRadius}
+                    fill="none"
+                    stroke={timerAccentStroke}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={compactRingCircumference}
+                    strokeDashoffset={compactRingDashOffset}
+                    style={{
+                      transition:
+                        'stroke-dashoffset 320ms linear, stroke 200ms ease',
+                    }}
+                  />
+                </svg>
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full transition-colors"
+                  style={{ backgroundColor: timerAccentStroke }}
+                />
               </div>
 
-              {/* Next Up Preview Card + Motivational Quote */}
-              <div className="space-y-3">
-                <div className="bg-white dark:bg-slate-800/90 rounded-[22px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.24)] p-4">
-                  <p className="text-xs font-bold text-slate-400 dark:text-slate-400 mb-1">
-                    Далее
+              {/* Phase Label + Large Countdown */}
+              <div className="flex flex-col leading-none">
+                <span
+                  className={`text-[11px] font-bold tracking-wide mb-0.5 transition-colors ${
+                    isRestPhase
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-orange-600 dark:text-orange-400'
+                  }`}
+                >
+                  {phaseBadgeLabel}
+                </span>
+                <span
+                  className={`font-bold tabular-nums leading-none tracking-tight transition-colors ${
+                    !isRestPhase && isFitness && fitnessRepsText.length > 8
+                      ? 'text-lg'
+                      : 'text-2xl'
+                  } ${
+                    isFinalCountdown
+                      ? 'text-orange-600 dark:text-orange-400'
+                      : 'text-slate-900 dark:text-slate-50'
+                  }`}
+                >
+                  {!isRestPhase && isFitness
+                    ? fitnessRepsText
+                    : formatTime(secondsLeft)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Compact Exercise Title + Expandable Description Below Media */}
+        <AnimatePresence mode="wait">
+          {isRestPhase ? (
+            <motion.div
+              key={`rest-info-${exerciseIndex}-${currentSet}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="flex flex-col gap-2 min-h-0"
+            >
+              <div className="bg-white dark:bg-slate-800/90 rounded-[20px] border border-emerald-200/70 dark:border-emerald-500/25 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                    {isFitness && restTarget === 'next-set'
+                      ? 'Отдых между подходами'
+                      : 'Отдых · далее'}
+                  </span>
+                  {displayExercise && (
+                    <span className="text-[11.5px] font-bold text-slate-400 dark:text-slate-400 tabular-nums shrink-0">
+                      {displayExercise.reps
+                        ? displayExercise.reps
+                        : `${displayExercise.durationSec} сек`}
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="text-[17px] sm:text-[18px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug">
+                  {displayExercise?.name}
+                </h1>
+
+                {displayExercise?.cues[0] && (
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-snug line-clamp-2 mt-1.5">
+                    {displayExercise.cues[0]}
                   </p>
-                  {isFitness && restTarget === 'next-set' ? (
-                    <>
-                      <h3 className="text-[16px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
-                        {currentExercise?.name}
-                      </h3>
-                      <p
-                        className="text-[13px] font-bold mt-1 tabular-nums"
-                        style={{ color: accentText }}
-                      >
-                        Подход {currentSet + 1} из {totalSets} · {currentExercise?.reps}
-                      </p>
-                    </>
-                  ) : nextItem ? (
-                    <>
-                      <h3 className="text-[16px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
-                        {nextItem.exercise.name}
-                      </h3>
-                      <p className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                        {nextItem.exercise.reps
-                          ? `${nextItem.exercise.reps}`
-                          : `${nextItem.exercise.durationSec} сек`}
-                      </p>
-                      <p className="text-[12.5px] text-slate-500 dark:text-slate-300 mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/70 leading-relaxed">
-                        {nextItem.exercise.cues[0]}
-                      </p>
-                    </>
-                  ) : null}
-                </div>
-
-                <p className="px-3 text-center text-[12.5px] italic font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
-                  «{restQuote}»
-                </p>
+                )}
               </div>
+
+              <p className="px-2 text-center text-[12px] italic font-medium text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
+                «{restQuote}»
+              </p>
             </motion.div>
           ) : (
             <motion.div
-              key={`work-${exerciseIndex}`}
-              initial={{ opacity: 0, y: 8 }}
+              key={`work-info-${exerciseIndex}`}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 flex flex-col gap-3.5"
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="flex flex-col gap-2 min-h-0"
             >
-              {/* 4:3 Exercise Visualization: Cloudinary video -> image -> ExerciseVisualizer */}
-              {currentExercise && (
-                <div
-                  className={`relative w-full aspect-[4/3] rounded-[22px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_14px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.28)] overflow-hidden ${
-                    mediaStage === 'svg'
-                      ? 'bg-white dark:bg-slate-800/90'
-                      : 'bg-white'
+              <h1 className="text-[18px] sm:text-[19px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug">
+                {currentExercise?.name}
+              </h1>
+
+              {/* Compact Tap-to-Expand Technique Card */}
+              <button
+                type="button"
+                onClick={() => setIsDescriptionExpanded((prev) => !prev)}
+                aria-expanded={isDescriptionExpanded}
+                className="w-full text-left bg-white dark:bg-slate-800/90 rounded-[18px] border border-slate-200/80 dark:border-slate-700/80 px-3.5 py-2.5 transition-colors hover:border-slate-300 dark:hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                <p
+                  className={`text-sm text-slate-600 dark:text-slate-300 leading-snug ${
+                    isDescriptionExpanded ? '' : 'line-clamp-3'
                   }`}
                 >
-                  {mediaStage === 'video' ? (
-                    <video
-                      key={currentExercise.id}
-                      ref={videoRef}
-                      src={`${CLOUDINARY_VIDEO_URL}/${fileName}.mp4`}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      onError={() => setMediaStage('image')}
-                      className="w-full h-full object-contain p-2"
-                    />
-                  ) : mediaStage === 'image' ? (
-                    <img
-                      key={currentExercise.id}
-                      src={`${CLOUDINARY_BASE_URL}/${fileName}`}
-                      alt={currentExercise.name}
-                      referrerPolicy="no-referrer"
-                      onError={() => setMediaStage('svg')}
-                      className="w-full h-full object-contain p-2"
-                    />
+                  {techniqueDescription}
+                </p>
+                <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 dark:text-orange-400">
+                  <span>{isDescriptionExpanded ? 'Свернуть' : 'Полная техника'}</span>
+                  {isDescriptionExpanded ? (
+                    <ChevronUp className="w-3.5 h-3.5" strokeWidth={2.4} />
                   ) : (
-                    <motion.div
-                      key={`fallback-${currentExercise.id}`}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.2 }}
-                      className="w-full h-full"
-                    >
-                      <ExerciseVisualizer
-                        exercise={currentExercise}
-                        mode={workout.mode}
-                        isPaused={isPaused || isExitConfirmOpen}
-                        currentSet={currentSet}
-                        totalSets={totalSets}
-                        embedded
-                      />
-                    </motion.div>
+                    <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.4} />
                   )}
-                </div>
+                </span>
+              </button>
+
+              {/* Compact Fitness Set Completion Action */}
+              {isFitness && (
+                <button
+                  type="button"
+                  onClick={handleFitnessSetDone}
+                  className="w-full h-11 rounded-2xl text-[14px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(37,99,235,0.22)] active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2563EB] dark:focus-visible:ring-offset-slate-900"
+                  style={{ backgroundColor: accentStrong }}
+                >
+                  <Check className="w-[18px] h-[18px]" strokeWidth={2.6} />
+                  <span>
+                    Подход выполнен ({currentSet}/{totalSets})
+                  </span>
+                </button>
               )}
-
-              {/* Large Exercise Title + 2 Technique Cues */}
-              <div className="space-y-2.5">
-                <h1 className="text-[20px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug">
-                  {currentExercise?.name}
-                </h1>
-
-                <div className="bg-white dark:bg-slate-800/90 rounded-[20px] border border-slate-200/80 dark:border-slate-700/80 p-3.5 space-y-2">
-                  {currentExercise?.cues.map((cue, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-start gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-snug"
-                    >
-                      <span
-                        className="w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-extrabold shrink-0 mt-0.5 tabular-nums"
-                        style={{
-                          backgroundColor: theme.hexSoftBg,
-                          color: accentText,
-                        }}
-                      >
-                        {idx + 1}
-                      </span>
-                      <span>{cue}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Timer / Fitness Sets Control Block */}
-              <div className="mt-auto bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_14px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.28)] p-4 flex flex-col items-center">
-                {isFitness ? (
-                  <div className="w-full space-y-3.5 text-center">
-                    <div>
-                      <p className="text-xs font-bold text-slate-400 dark:text-slate-400 tabular-nums mb-1">
-                        Подход {currentSet} из {totalSets}
-                      </p>
-                      <div className="text-[32px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight tabular-nums leading-none">
-                        {currentExercise?.reps ?? '3 x 12'}
-                      </div>
-                    </div>
-
-                    {/* Visual set progress bars */}
-                    <div className="flex items-center justify-center gap-1.5 max-w-[180px] mx-auto">
-                      {Array.from({ length: totalSets }).map((_, idx) => {
-                        const setNum = idx + 1;
-                        const isDone = setNum < currentSet;
-                        const isCurrent = setNum === currentSet;
-                        return (
-                          <div
-                            key={setNum}
-                            className="h-1.5 flex-1 rounded-full transition-colors"
-                            style={{
-                              backgroundColor: isDone
-                                ? accentStrong
-                                : isCurrent
-                                  ? theme.hexLight
-                                  : 'var(--bf-ring-track)',
-                              border: isCurrent
-                                ? `1px solid ${accentStrong}`
-                                : 'none',
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleFitnessSetDone}
-                      className="w-full h-12 rounded-2xl text-[14.5px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(37,99,235,0.22)] active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2563EB] dark:focus-visible:ring-offset-slate-900"
-                      style={{ backgroundColor: accentStrong }}
-                    >
-                      <Check className="w-[18px] h-[18px]" strokeWidth={2.6} />
-                      <span>Подход выполнен</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="relative w-[144px] h-[144px] flex items-center justify-center">
-                    <svg
-                      viewBox="0 0 144 144"
-                      className="w-full h-full -rotate-90"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        cx="72"
-                        cy="72"
-                        r={ringRadius}
-                        fill="none"
-                        stroke="var(--bf-ring-track)"
-                        strokeWidth="8"
-                      />
-                      <circle
-                        cx="72"
-                        cy="72"
-                        r={ringRadius}
-                        fill="none"
-                        stroke={isFinalCountdown ? '#F97316' : accentStrong}
-                        strokeWidth="8"
-                        strokeLinecap="round"
-                        strokeDasharray={ringCircumference}
-                        strokeDashoffset={ringDashOffset}
-                        style={{
-                          transition:
-                            'stroke-dashoffset 320ms linear, stroke 180ms ease',
-                        }}
-                      />
-                    </svg>
-
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span
-                        className={`text-[34px] font-extrabold tabular-nums tracking-tight leading-none transition-colors ${
-                          isFinalCountdown
-                            ? 'text-[#EA580C] dark:text-orange-400'
-                            : 'text-slate-900 dark:text-slate-50'
-                        }`}
-                      >
-                        {formatTime(secondsLeft)}
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-400 mt-1">
-                        {isPaused ? 'На паузе' : 'Осталось'}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
             </motion.div>
           )}
         </AnimatePresence>
       </main>
 
-      {/* 4. Bottom Control Bar: Back, Pause/Start, Skip + Voice Test */}
-      <footer className="sticky bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 px-3.5 pt-2.5 pb-safe transition-colors">
+      {/* 4. Pinned Bottom Control Bar: Back, Pause/Continue, Skip */}
+      <footer className="sticky bottom-0 z-20 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 px-3.5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] transition-colors">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handlePrevious}
+            aria-label="Предыдущий шаг"
             className="h-[50px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <SkipBack className="w-4 h-4 shrink-0" strokeWidth={2.2} />
@@ -1223,17 +1187,16 @@ export function WorkoutPlayer({
           <button
             type="button"
             onClick={handleTogglePause}
-            className={`flex-1 min-w-[116px] h-[50px] px-4 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(15,23,42,0.12)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+            className={`flex-1 min-w-[120px] h-[50px] px-4 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(249,115,22,0.22)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
               isPaused
-                ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                : 'text-white'
+                ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-[0_6px_18px_rgba(15,23,42,0.16)]'
+                : 'bg-orange-500 hover:bg-orange-600 text-white'
             }`}
-            style={isPaused ? undefined : { backgroundColor: accentStrong }}
           >
             {isPaused ? (
               <>
                 <Play className="w-[18px] h-[18px] fill-current shrink-0" strokeWidth={2} />
-                <span>Старт</span>
+                <span>Продолжить</span>
               </>
             ) : (
               <>
@@ -1246,21 +1209,11 @@ export function WorkoutPlayer({
           <button
             type="button"
             onClick={handleSkip}
+            aria-label="Пропустить шаг"
             className="h-[50px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <span>Пропустить</span>
             <SkipForward className="w-4 h-4 shrink-0" strokeWidth={2.2} />
-          </button>
-        </div>
-
-        <div className="mt-2 flex justify-center">
-          <button
-            type="button"
-            onClick={handleTestVoice}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11.5px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          >
-            <Mic className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-            <span>Тест голоса</span>
           </button>
         </div>
       </footer>

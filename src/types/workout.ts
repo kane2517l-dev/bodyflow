@@ -23,6 +23,9 @@ export interface QuickScenario {
   zoneId: string;
   zoneLabel: string;
   subtitle: string;
+  fixedExerciseIds?: string[];
+  isFlagship?: boolean;
+  badgeLabel?: string;
 }
 
 export interface ModeTheme {
@@ -200,6 +203,27 @@ export const BACK_ZONES: BodyZone[] = [
 export const ALL_ZONES: BodyZone[] = [...FRONT_ZONES, ...BACK_ZONES];
 
 export const QUICK_SCENARIOS: QuickScenario[] = [
+  {
+    id: 'morning-full-body',
+    title: 'Утренняя зарядка',
+    durationMinutes: 8,
+    mode: 'stretch',
+    side: 'front',
+    zoneId: 'full-body',
+    zoneLabel: 'Всё тело',
+    subtitle: 'Разминка сверху вниз: шея, спина, таз и ноги',
+    fixedExerciseIds: [
+      'str-01', // Шея: Растяжка боковой поверхности шеи
+      'sos-03', // Плечи: Круги плечами с акцентом на опускание
+      'str-06', // Грудной отдел / плечи: Поза щенка
+      'sos-05', // Спина / поясница: Поза «Кошка-Корова»
+      'str-09', // Тазобедренные суставы: Выпад на колене для сгибателей бедра
+      'str-13', // Ноги / бёдра: Наклон к прямой ноге (полушпагат на колене)
+      'sos-16', // Стопы / икры: Перекаты с пятки на носок стоя у опоры
+    ],
+    isFlagship: true,
+    badgeLabel: 'Всё тело',
+  },
   {
     id: 'office-neck',
     title: 'Офисная шея',

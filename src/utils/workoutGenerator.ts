@@ -141,6 +141,31 @@ export interface GenerateWorkoutParams {
   variationSeed?: number;
 }
 
+export function getScenarioEstimatedMinutes(scenario: QuickScenario): number {
+  if (!scenario.fixedExerciseIds || scenario.fixedExerciseIds.length === 0) {
+    return scenario.durationMinutes;
+  }
+
+  const exerciseById = new Map(EXERCISES.map((ex) => [ex.id, ex]));
+  const defaultEnergy = getDefaultEnergyLevel(scenario.mode);
+  const resolved = scenario.fixedExerciseIds
+    .map((id) => exerciseById.get(id))
+    .filter((ex): ex is Exercise => Boolean(ex))
+    .map((ex) => applyEnergyLevelToExercise(ex, scenario.mode, defaultEnergy));
+
+  if (resolved.length === 0) {
+    return scenario.durationMinutes;
+  }
+
+  const totalSec = resolved.reduce(
+    (sum, ex, idx) =>
+      sum + ex.durationSec + (idx < resolved.length - 1 ? ex.restSec : 0),
+    0
+  );
+
+  return Math.max(1, Math.round(totalSec / 60));
+}
+
 export function generateWorkout({
   zoneId,
   mode,
@@ -160,6 +185,48 @@ export function generateWorkout({
   const modePool = EXERCISES.filter((ex) => ex.mode === mode);
   const selectedIds = new Set<string>();
   const items: GeneratedExerciseItem[] = [];
+
+  // Curated fixed-order scenarios (e.g. flagship Full-Body Morning Warm-Up)
+  if (scenario?.fixedExerciseIds && scenario.fixedExerciseIds.length > 0) {
+    const exerciseById = new Map(EXERCISES.map((ex) => [ex.id, ex]));
+    for (const exerciseId of scenario.fixedExerciseIds) {
+      const baseExercise = exerciseById.get(exerciseId);
+      if (!baseExercise || selectedIds.has(baseExercise.id)) continue;
+      selectedIds.add(baseExercise.id);
+      items.push({
+        exercise: applyEnergyLevelToExercise(
+          baseExercise,
+          mode,
+          resolvedEnergyLevel
+        ),
+        isAdjacentSupport: false,
+      });
+    }
+
+    const estimatedTotalSec = items.reduce(
+      (sum, item, idx) =>
+        sum +
+        item.exercise.durationSec +
+        (idx < items.length - 1 ? item.exercise.restSec : 0),
+      0
+    );
+    const computedMinutes = Math.max(1, Math.round(estimatedTotalSec / 60));
+
+    return {
+      id: `${mode}-${scenario.id}-${computedMinutes}-${resolvedEnergyLevel}-${variationSeed}`,
+      title: scenario.title,
+      zoneId: scenario.zoneId,
+      zoneName: scenario.zoneLabel,
+      mode,
+      side,
+      durationMinutes: computedMinutes,
+      energyLevel: resolvedEnergyLevel,
+      equipment,
+      isScenario: true,
+      items,
+      estimatedTotalSec,
+    };
+  }
 
   const addCandidates = (
     candidates: Exercise[],
@@ -275,9 +342,15 @@ export function replaceExerciseAtIndex(
     workout.mode,
     workout.equipment
   );
-  const canonicalZone = normalizeExerciseZone(workout.zoneId);
+  const canonicalZone =
+    workout.zoneId === 'full-body'
+      ? workout.items[index]?.exercise.zone[0] ?? 'neck'
+      : normalizeExerciseZone(workout.zoneId);
   const adjacentZoneIds = ADJACENT_ZONES[canonicalZone] ?? [];
-  const modePool = EXERCISES.filter((ex) => ex.mode === workout.mode);
+  const modePool =
+    workout.zoneId === 'full-body'
+      ? EXERCISES.filter((ex) => ex.mode === 'stretch' || ex.mode === 'sos')
+      : EXERCISES.filter((ex) => ex.mode === workout.mode);
 
   const pickCandidate = (
     predicate: (ex: Exercise) => boolean,
