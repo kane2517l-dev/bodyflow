@@ -34,7 +34,7 @@ import {
   triggerCelebrationHaptic,
   triggerLightHaptic,
 } from '../utils/sound';
-import { speakRussian, stopSpeech } from '../utils/speech';
+import { VOICE_CUES, playVoiceCue, stopVoice } from '../utils/speech';
 import { getRandomQuote } from '../data/quotes';
 import {
   FEELING_OPTIONS,
@@ -241,7 +241,7 @@ export function WorkoutFinishScreen({
     triggerCelebrationHaptic();
     playWorkoutCompleteChime();
     if (shouldSpeakFinish) {
-      speakRussian('Тренировка завершена. Отличная работа!');
+      playVoiceCue(VOICE_CUES.finish);
     }
 
     const prefersReducedMotion =
@@ -301,7 +301,7 @@ export function WorkoutFinishScreen({
     }
 
     return () => {
-      stopSpeech();
+      stopVoice();
       if (sideBurstTimer !== null) {
         window.clearTimeout(sideBurstTimer);
       }

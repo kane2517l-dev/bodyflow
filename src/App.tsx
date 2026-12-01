@@ -52,7 +52,19 @@ import {
   replaceExerciseAtIndex,
 } from './utils/workoutGenerator';
 import { unlockAudio } from './utils/sound';
-import { speakRussian } from './utils/speech';
+import {
+  BG_MUSIC_BASE_VOLUME,
+  VOICE_CUES,
+  getCurrentMusicTargetVolume,
+  getExerciseVoiceCue,
+  loadVoiceEnabled,
+  playVoiceCue,
+  playVoiceSequence,
+  registerBackgroundMusicElement,
+  saveVoiceEnabled,
+  stopVoice,
+  unlockVoiceAudio,
+} from './utils/speech';
 import { useTheme } from './utils/theme';
 import {
   loadUserName,
@@ -114,6 +126,9 @@ export default function App() {
   const [userName, setUserName] = useState<string>(() => loadUserName());
   const [selectedMusicTrackId, setSelectedMusicTrackId] =
     useState<MusicTrackId>(() => loadSelectedMusicTrackId());
+  const [isVoiceEnabled, setIsVoiceEnabled] = useState<boolean>(() =>
+    loadVoiceEnabled()
+  );
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const quickScenariosRef = useRef<HTMLDivElement | null>(null);
   const quickScenariosHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -271,9 +286,21 @@ export default function App() {
     saveSelectedMusicTrackId(nextTrackId);
   };
 
+  const handleChangeVoiceEnabled = (nextEnabled: boolean, announce = false) => {
+    setIsVoiceEnabled(nextEnabled);
+    saveVoiceEnabled(nextEnabled);
+    if (!nextEnabled) {
+      stopVoice();
+    } else if (announce) {
+      unlockAudio();
+      playVoiceCue(VOICE_CUES.voiceOn);
+    }
+  };
+
   useEffect(() => {
     const audio = bgAudioRef.current;
     if (!audio) return;
+    registerBackgroundMusicElement(audio, BG_MUSIC_BASE_VOLUME);
     audio.load();
   }, [selectedMusicTrack.url]);
 
@@ -443,9 +470,27 @@ export default function App() {
   const handleStartWorkout = () => {
     if (!generatedWorkout) return;
     unlockAudio();
-    speakRussian('Начинаем.');
+
+    if (bgAudioRef.current) {
+      registerBackgroundMusicElement(bgAudioRef.current, BG_MUSIC_BASE_VOLUME);
+    }
+
+    if (isVoiceEnabled) {
+      const firstExercise = generatedWorkout.items[0]?.exercise;
+      const startCues = firstExercise
+        ? [VOICE_CUES.start, getExerciseVoiceCue(firstExercise)]
+        : [VOICE_CUES.start];
+      playVoiceSequence(startCues);
+    } else {
+      unlockVoiceAudio();
+    }
+
     if (getStoredMusicEnabled() && bgAudioRef.current) {
-      bgAudioRef.current.volume = 0.2;
+      try {
+        bgAudioRef.current.volume = getCurrentMusicTargetVolume();
+      } catch {
+        // Ignore read-only volume on iOS Safari
+      }
       bgAudioRef.current.currentTime = 0;
       bgAudioRef.current.play().catch(() => {});
     }
@@ -605,6 +650,7 @@ export default function App() {
   };
 
   const handleReturnHome = () => {
+    stopVoice();
     if (bgAudioRef.current) {
       bgAudioRef.current.pause();
       bgAudioRef.current.currentTime = 0;
@@ -716,6 +762,10 @@ export default function App() {
               workout={generatedWorkout}
               bgAudioRef={bgAudioRef}
               musicTrackUrl={selectedMusicTrack.url}
+              isVoiceEnabled={isVoiceEnabled}
+              onChangeVoiceEnabled={(nextEnabled) =>
+                handleChangeVoiceEnabled(nextEnabled, false)
+              }
               isFavorite={isCurrentWorkoutFavorite}
               onToggleFavorite={handleToggleFavorite}
               onExit={handleReturnHome}
@@ -830,8 +880,10 @@ export default function App() {
           preference={themePreference}
           systemTheme={systemTheme}
           selectedTrackId={selectedMusicTrackId}
+          isVoiceEnabled={isVoiceEnabled}
           onChangePreference={setThemePreference}
           onChangeTrack={handleChangeMusicTrack}
+          onToggleVoice={() => handleChangeVoiceEnabled(!isVoiceEnabled, true)}
           onClose={() => setIsSettingsOpen(false)}
         />
       </div>

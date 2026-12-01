@@ -23,7 +23,20 @@ import {
   triggerLightHaptic,
   unlockAudio,
 } from '../utils/sound';
-import { speakRussian, stopSpeech, warmUpSpeech } from '../utils/speech';
+import {
+  BG_MUSIC_BASE_VOLUME,
+  VOICE_CUES,
+  VoiceCue,
+  getCurrentMusicTargetVolume,
+  getExerciseVoiceCue,
+  getSetVoiceCue,
+  playVoiceCue,
+  playVoiceSequence,
+  registerBackgroundMusicElement,
+  stopVoice,
+  unlockVoiceAudio,
+  warmUpSpeech,
+} from '../utils/speech';
 import { getRandomQuote } from '../data/quotes';
 import { ExerciseVisualizer } from './ExerciseVisualCard';
 
@@ -51,6 +64,8 @@ interface WorkoutPlayerProps {
   workout: GeneratedWorkout;
   bgAudioRef?: RefObject<HTMLAudioElement | null>;
   musicTrackUrl?: string;
+  isVoiceEnabled: boolean;
+  onChangeVoiceEnabled: (enabled: boolean) => void;
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onExit: () => void;
@@ -83,6 +98,8 @@ export function WorkoutPlayer({
   workout,
   bgAudioRef,
   musicTrackUrl = BG_MUSIC_URL,
+  isVoiceEnabled,
+  onChangeVoiceEnabled,
   isFavorite,
   onToggleFavorite,
   onExit,
@@ -102,7 +119,6 @@ export function WorkoutPlayer({
 
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
   const [isMusicEnabled, setIsMusicEnabled] = useState<boolean>(() =>
     getStoredMusicEnabled()
   );
@@ -125,9 +141,9 @@ export function WorkoutPlayer({
   const isPausedOrDialogRef = useRef(isPaused || isExitConfirmOpen);
   isPausedOrDialogRef.current = isPaused || isExitConfirmOpen;
 
-  const speak = useCallback((text: string) => {
+  const speakCues = useCallback((cues: VoiceCue[]) => {
     if (isMutedRef.current || !isVoiceEnabledRef.current) return;
-    speakRussian(text);
+    playVoiceSequence(cues);
   }, []);
 
   const currentItem = workout.items[exerciseIndex];
@@ -175,14 +191,15 @@ export function WorkoutPlayer({
   useEffect(() => {
     unlockAudio();
     warmUpSpeech();
+    registerBackgroundMusicElement(audioRef.current, BG_MUSIC_BASE_VOLUME);
     return () => {
-      stopSpeech();
+      stopVoice();
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       }
     };
-  }, []);
+  }, [audioRef]);
 
   // Persist background music preference
   useEffect(() => {
@@ -199,7 +216,12 @@ export function WorkoutPlayer({
     const audio = audioRef.current;
     if (!audio) return;
 
-    audio.volume = 0.2;
+    registerBackgroundMusicElement(audio, BG_MUSIC_BASE_VOLUME);
+    try {
+      audio.volume = getCurrentMusicTargetVolume();
+    } catch {
+      // Ignore read-only volume on iOS Safari
+    }
 
     if (phase === 'completed') {
       audio.pause();
@@ -212,7 +234,7 @@ export function WorkoutPlayer({
     } else {
       audio.pause();
     }
-  }, [isPaused, isExitConfirmOpen, isMusicEnabled, phase]);
+  }, [isPaused, isExitConfirmOpen, isMusicEnabled, phase, audioRef]);
 
   // Pause workout timer and stop background music when page becomes hidden
   useEffect(() => {
@@ -222,7 +244,7 @@ export function WorkoutPlayer({
       setIsPaused(true);
       audioRef.current?.pause();
       videoRef.current?.pause();
-      stopSpeech();
+      stopVoice();
     };
 
     const handleVisibilityChange = () => {
@@ -333,7 +355,7 @@ export function WorkoutPlayer({
   useEffect(() => {
     if (phase === 'completed' && !completedNotifiedRef.current) {
       completedNotifiedRef.current = true;
-      stopSpeech();
+      stopVoice();
       onComplete(workout, isVoiceActiveRef.current);
     }
   }, [phase, onComplete, workout]);
@@ -341,42 +363,41 @@ export function WorkoutPlayer({
   // Immediately stop voice output on pause, exit modal, mute, or voice toggle off
   useEffect(() => {
     if (isPaused || isExitConfirmOpen || isMuted || !isVoiceEnabled) {
-      stopSpeech();
+      stopVoice();
     }
   }, [isPaused, isExitConfirmOpen, isMuted, isVoiceEnabled]);
 
-  // Voice assistant: announce exercise start and rest transitions
+  // Voice coach: announce exercise start and rest transitions via Cloudinary MP3 queue
   useEffect(() => {
     if (phase === 'completed') return;
     if (!isVoiceActiveRef.current || isPausedOrDialogRef.current) return;
 
-    // On initial mount right after clicking "Начать тренировку" (which spoke "Начинаем"),
-    // briefly wait so the browser finishes "Начинаем" before announcing the first exercise name.
+    // On initial mount right after clicking "Начать тренировку", App.tsx already
+    // queued [VOICE_CUES.start, firstExerciseCue] synchronously inside the user gesture
+    // to unlock iOS/Android audio — skip re-announcing exercise 0 here.
     if (!initialMountHandledRef.current && exerciseIndex === 0 && phase === 'work') {
       initialMountHandledRef.current = true;
-      if (!currentExercise) return;
-      const timerId = window.setTimeout(() => {
-        if (!isPausedOrDialogRef.current) {
-          speak(currentExercise.name);
-        }
-      }, 950);
-      return () => window.clearTimeout(timerId);
+      return;
     }
     initialMountHandledRef.current = true;
 
     if (phase === 'work' && currentExercise) {
-      const phrase =
-        isFitness && currentSet > 1
-          ? `Подход ${currentSet}. ${currentExercise.name}.`
-          : `Начинаем. ${currentExercise.name}.`;
-      speak(phrase);
+      const exerciseCue = getExerciseVoiceCue(currentExercise);
+      if (isFitness && currentSet > 1) {
+        speakCues([getSetVoiceCue(currentSet), exerciseCue]);
+      } else {
+        speakCues([VOICE_CUES.start, exerciseCue]);
+      }
     } else if (phase === 'rest') {
       if (isFitness && restTarget === 'next-set' && currentExercise) {
-        speak(`Отдых. Следующий подход — ${currentExercise.name}.`);
+        speakCues([VOICE_CUES.restNextSet, getExerciseVoiceCue(currentExercise)]);
       } else if (nextItem) {
-        speak(`Отдых. Следующее упражнение — ${nextItem.exercise.name}.`);
+        speakCues([
+          VOICE_CUES.restNextExercise,
+          getExerciseVoiceCue(nextItem.exercise),
+        ]);
       } else {
-        speak('Отдых.');
+        speakCues([VOICE_CUES.rest]);
       }
     }
   }, [
@@ -387,10 +408,10 @@ export function WorkoutPlayer({
     isFitness,
     currentExercise,
     nextItem,
-    speak,
+    speakCues,
   ]);
 
-  // Voice assistant: 3-second countdown before the end of a timed exercise
+  // Voice coach: 3-second countdown before the end of a timed exercise
   useEffect(() => {
     if (
       phase === 'work' &&
@@ -401,7 +422,7 @@ export function WorkoutPlayer({
       !isMuted &&
       isVoiceEnabled
     ) {
-      speak('Три, два, один.');
+      speakCues([VOICE_CUES.countdown]);
     }
   }, [
     secondsLeft,
@@ -411,7 +432,7 @@ export function WorkoutPlayer({
     isExitConfirmOpen,
     isMuted,
     isVoiceEnabled,
-    speak,
+    speakCues,
   ]);
 
   // Determine whether the countdown timer should actively tick
@@ -497,12 +518,12 @@ export function WorkoutPlayer({
   ]);
 
   const handleToggleMute = () => {
-    unlockAudio();
+    unlockVoiceAudio();
     const nextMuted = !isMuted;
     isMutedRef.current = nextMuted;
     setIsMuted(nextMuted);
     if (nextMuted) {
-      stopSpeech();
+      stopVoice();
     }
   };
 
@@ -511,14 +532,14 @@ export function WorkoutPlayer({
     const currentlyActive = isVoiceEnabled && !isMuted;
     if (currentlyActive) {
       isVoiceEnabledRef.current = false;
-      setIsVoiceEnabled(false);
-      stopSpeech();
+      onChangeVoiceEnabled(false);
+      stopVoice();
     } else {
       isMutedRef.current = false;
       isVoiceEnabledRef.current = true;
       setIsMuted(false);
-      setIsVoiceEnabled(true);
-      speak('Голос включён.');
+      onChangeVoiceEnabled(true);
+      playVoiceCue(VOICE_CUES.voiceOn);
     }
   };
 
@@ -527,8 +548,8 @@ export function WorkoutPlayer({
     isMutedRef.current = false;
     isVoiceEnabledRef.current = true;
     setIsMuted(false);
-    setIsVoiceEnabled(true);
-    speak('Голос включён.');
+    onChangeVoiceEnabled(true);
+    playVoiceCue(VOICE_CUES.voiceOn);
   };
 
   const handleToggleMusic = () => {
@@ -538,7 +559,12 @@ export function WorkoutPlayer({
 
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = 0.2;
+    registerBackgroundMusicElement(audio, BG_MUSIC_BASE_VOLUME);
+    try {
+      audio.volume = getCurrentMusicTargetVolume();
+    } catch {
+      // Ignore read-only volume on iOS Safari
+    }
 
     if (nextEnabled) {
       if (!isPaused && !isExitConfirmOpen && phase !== 'completed') {
@@ -554,12 +580,20 @@ export function WorkoutPlayer({
     const nextPaused = !isPaused;
     setIsPaused(nextPaused);
     if (nextPaused) {
-      stopSpeech();
+      stopVoice();
       audioRef.current?.pause();
     } else {
-      speak('Начинаем.');
+      if (!isMutedRef.current && isVoiceEnabledRef.current) {
+        playVoiceCue(VOICE_CUES.start);
+      } else {
+        unlockVoiceAudio();
+      }
       if (isMusicEnabled && audioRef.current) {
-        audioRef.current.volume = 0.2;
+        try {
+          audioRef.current.volume = getCurrentMusicTargetVolume();
+        } catch {
+          // Ignore read-only volume on iOS Safari
+        }
         audioRef.current.play().catch(() => {});
       }
     }

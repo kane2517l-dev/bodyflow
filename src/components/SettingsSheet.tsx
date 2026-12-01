@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
+  Mic,
+  MicOff,
   Monitor,
   Moon,
   Music,
@@ -20,8 +22,10 @@ interface SettingsSheetProps {
   preference: ThemePreference;
   systemTheme: ResolvedTheme;
   selectedTrackId: MusicTrackId;
+  isVoiceEnabled: boolean;
   onChangePreference: (next: ThemePreference) => void;
   onChangeTrack: (trackId: MusicTrackId) => void;
+  onToggleVoice: () => void;
   onClose: () => void;
 }
 
@@ -53,8 +57,10 @@ export function SettingsSheet({
   preference,
   systemTheme,
   selectedTrackId,
+  isVoiceEnabled,
   onChangePreference,
   onChangeTrack,
+  onToggleVoice,
   onClose,
 }: SettingsSheetProps) {
   const [previewingTrackId, setPreviewingTrackId] =
@@ -197,7 +203,7 @@ export function SettingsSheet({
                     Настройки
                   </h2>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                    Оформление и фоновая музыка
+                    Голос тренера, музыка и оформление
                   </p>
                 </div>
                 <button
@@ -211,6 +217,76 @@ export function SettingsSheet({
               </div>
 
               <div className="overflow-y-auto overscroll-contain space-y-5 pr-0.5 pb-4 flex-1">
+                {/* Coach Voice Prompts Toggle */}
+                <section aria-labelledby="settings-voice-heading">
+                  <div className="flex items-center justify-between mb-2">
+                    <span
+                      id="settings-voice-heading"
+                      className="inline-flex items-center gap-1.5 text-[13px] font-bold text-slate-800 dark:text-slate-200"
+                    >
+                      <Mic
+                        className="w-3.5 h-3.5 text-orange-500 shrink-0"
+                        strokeWidth={2.3}
+                      />
+                      <span>Голосовые подсказки</span>
+                    </span>
+                    <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                      {isVoiceEnabled ? 'Включены' : 'Выключены'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isVoiceEnabled}
+                    onClick={onToggleVoice}
+                    className={`w-full rounded-2xl border p-3 flex items-center justify-between gap-3 text-left transition-all duration-150 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                      isVoiceEnabled
+                        ? 'bg-orange-50/75 dark:bg-orange-500/15 border-orange-300/90 dark:border-orange-500/50 shadow-[0_2px_10px_rgba(249,115,22,0.08)]'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+                          isVoiceEnabled
+                            ? 'bg-white dark:bg-slate-900/80 border-orange-200/80 dark:border-orange-500/40 text-orange-500'
+                            : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        {isVoiceEnabled ? (
+                          <Mic className="w-[18px] h-[18px]" strokeWidth={2.2} />
+                        ) : (
+                          <MicOff className="w-[18px] h-[18px]" strokeWidth={2.2} />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-bold text-slate-900 dark:text-slate-50 leading-snug">
+                          Голос тренера
+                        </p>
+                        <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                          Озвучка упражнений, отдыха и отсчёта
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`relative w-11 h-6 rounded-full shrink-0 transition-colors duration-200 ${
+                        isVoiceEnabled
+                          ? 'bg-orange-500'
+                          : 'bg-slate-300 dark:bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                          isVoiceEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                </section>
+
                 {/* Background Music Selection */}
                 <section aria-labelledby="settings-music-heading">
                   <div className="flex items-center justify-between mb-2.5">
