@@ -259,3 +259,25 @@
 .bf-paused * {
   animation-play-state: paused !important;
 }
+
+@keyframes bf-studio-glow {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.bf-studio-glow {
+  animation: bf-studio-glow 5.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-studio-glow {
+    animation: none;
+  }
+}
+

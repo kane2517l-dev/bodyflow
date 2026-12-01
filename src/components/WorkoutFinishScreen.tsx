@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import {
-  BarChart3,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -11,22 +10,9 @@ import {
   Heart,
   Home,
   MapPin,
-  Quote,
   Share2,
-  Sparkles,
   Trophy,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { MODE_THEMES } from '../types/workout';
 import { GeneratedWorkout } from '../utils/workoutGenerator';
 import {
@@ -40,7 +26,6 @@ import {
   FEELING_OPTIONS,
   FeelingRating,
   SavedWorkoutRecord,
-  WeeklyActivityDay,
   buildWeeklyActivityData,
   calculateStreakDays,
   getLocalDayKey,
@@ -78,45 +63,7 @@ interface WorkoutFinishScreenProps {
   onGoHome: () => void;
 }
 
-interface ChartTooltipProps {
-  active?: boolean;
-  payload?: Array<{ payload: WeeklyActivityDay }>;
-  accentText: string;
-}
 
-function WeeklyActivityTooltip({
-  active,
-  payload,
-  accentText,
-}: ChartTooltipProps) {
-  if (!active || !payload || payload.length === 0) return null;
-  const item = payload[0].payload;
-
-  return (
-    <div className="bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm border border-slate-200/90 dark:border-slate-700 rounded-xl shadow-[0_6px_20px_rgba(15,23,42,0.1)] px-2.5 py-1.5 text-left">
-      <p className="text-[11px] font-bold text-slate-400 dark:text-slate-400 leading-tight">
-        {item.fullLabel}
-      </p>
-      <p
-        className="text-[13px] font-extrabold tabular-nums leading-snug"
-        style={{
-          color: item.minutes > 0 ? accentText : 'var(--bf-text-muted)',
-        }}
-      >
-        {item.minutes} мин
-      </p>
-      {item.sessions > 0 && (
-        <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-          {item.sessions === 1
-            ? '1 тренировка'
-            : item.sessions >= 2 && item.sessions <= 4
-              ? `${item.sessions} тренировки`
-              : `${item.sessions} тренировок`}
-        </p>
-      )}
-    </div>
-  );
-}
 
 export function WorkoutFinishScreen({
   workout,
@@ -190,12 +137,6 @@ export function WorkoutFinishScreen({
       : workout.mode === 'stretch'
         ? 'var(--bf-stretch-text)'
         : 'var(--bf-fitness-text)';
-  const accentSoftBar =
-    workout.mode === 'sos'
-      ? '#FDBA74'
-      : workout.mode === 'stretch'
-        ? '#6EE7B7'
-        : '#93C5FD';
 
   const weeklyData = useMemo(
     () =>
@@ -213,6 +154,11 @@ export function WorkoutFinishScreen({
 
   const activeDaysCount = useMemo(
     () => weeklyData.filter((day) => day.minutes > 0).length,
+    [weeklyData]
+  );
+
+  const maxWeekMinutes = useMemo(
+    () => Math.max(1, ...weeklyData.map((day) => day.minutes)),
     [weeklyData]
   );
 
@@ -391,120 +337,132 @@ export function WorkoutFinishScreen({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.985 }}
       transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-      className="flex-1 flex flex-col justify-between min-h-dvh sm:min-h-[720px] bg-[var(--bf-bg-app)] dark:bg-slate-900 px-4 pt-7 pb-safe transition-colors"
+      className="flex-1 flex flex-col justify-between min-h-dvh sm:min-h-[720px] bg-[var(--bf-bg-app)] dark:bg-slate-900 px-4 pt-4 pb-safe transition-colors"
     >
-      <div className="space-y-4">
-        {/* Hero Celebration & Summary */}
-        <section className="bg-white dark:bg-slate-800/90 rounded-[26px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_18px_rgba(15,23,42,0.04)] p-5 text-center">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-            className="w-16 h-16 rounded-[22px] mx-auto mb-3.5 flex items-center justify-center"
-            style={{ backgroundColor: theme.hexSoftBg }}
-          >
-            <CheckCircle2
-              className="w-8 h-8"
-              style={{ color: accentStrong }}
-              strokeWidth={2.2}
-            />
-          </motion.div>
+      <div className="space-y-2.5 sm:space-y-3">
+        {/* Compact Hero Celebration & Summary */}
+        <section className="relative bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] p-4">
+          <div className="flex items-start justify-between gap-2.5">
+            {/* Title + Compact Checkmark */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <motion.div
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: theme.hexSoftBg }}
+              >
+                <CheckCircle2
+                  className="w-5 h-5"
+                  style={{ color: accentStrong }}
+                  strokeWidth={2.4}
+                />
+              </motion.div>
+              <div className="min-w-0">
+                <h1 className="text-[19px] sm:text-[21px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight">
+                  Отличная работа!
+                </h1>
+                {isCopied && (
+                  <p className="text-[11px] font-bold text-orange-600 dark:text-orange-400 leading-tight mt-0.5">
+                    Результат скопирован ✓
+                  </p>
+                )}
+              </div>
+            </div>
 
-          <p className="text-xs font-bold mb-1" style={{ color: accentText }}>
-            {theme.label}
-          </p>
+            {/* Top-Right Compact Action Icons: Favorite & Share */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerLightHaptic();
+                  onToggleFavorite();
+                }}
+                aria-pressed={isFavorite}
+                aria-label={isFavorite ? 'Убрать из избранного' : 'В избранное'}
+                title={isFavorite ? 'В избранном' : 'В избранное'}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center active:scale-90 transition-all focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+                  isFavorite
+                    ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-500'
+                    : 'bg-slate-50 dark:bg-slate-900/70 border-slate-100 dark:border-slate-700/80 text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Heart
+                  className={`w-4 h-4 transition-transform ${
+                    isFavorite ? 'fill-rose-500 text-rose-500 scale-105' : ''
+                  }`}
+                  strokeWidth={2.2}
+                />
+              </button>
 
-          <h1 className="text-[24px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight mb-3">
-            Отличная работа!
-          </h1>
+              <button
+                type="button"
+                onClick={handleShareResult}
+                aria-label="Поделиться результатом"
+                title={isCopied ? 'Скопировано!' : 'Поделиться'}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center active:scale-90 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                  isCopied
+                    ? 'bg-orange-50 dark:bg-orange-500/15 border-orange-200 dark:border-orange-500/35 text-orange-600 dark:text-orange-400'
+                    : 'bg-slate-50 dark:bg-slate-900/70 border-slate-100 dark:border-slate-700/80 text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                {isCopied ? (
+                  <Check className="w-4 h-4" strokeWidth={2.6} />
+                ) : (
+                  <Share2 className="w-4 h-4 text-orange-500" strokeWidth={2.2} />
+                )}
+              </button>
+            </div>
+          </div>
 
-          {/* Streak Pill inside Summary */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-100 dark:border-orange-500/25 text-xs font-bold text-orange-700 dark:text-orange-300 mb-4 tabular-nums">
-            <Flame
-              className="w-3.5 h-3.5 text-orange-500 fill-orange-500 shrink-0"
-              strokeWidth={2}
-            />
-            <span>
-              Серия: {effectiveStreakDays} {pluralizeDays(effectiveStreakDays)}
+          {/* Compact Badges Row: Mode + Streak */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className="inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-bold leading-none"
+              style={{
+                backgroundColor: theme.hexSoftBg,
+                color: accentText,
+              }}
+            >
+              {theme.shortLabel}
+            </span>
+
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-100 dark:border-orange-500/25 text-[11.5px] font-bold text-orange-700 dark:text-orange-300 leading-none tabular-nums">
+              <Flame
+                className="w-3 h-3 text-orange-500 fill-orange-500 shrink-0"
+                strokeWidth={2}
+              />
+              <span>
+                {effectiveStreakDays} {pluralizeDays(effectiveStreakDays)}
+              </span>
             </span>
           </div>
 
-          {/* Brief summary: Zone + Duration & Exercises */}
-          <div className="grid grid-cols-2 gap-2.5 text-left">
-            <div className="bg-[#F8FAFC] dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 p-3">
-              <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 mb-1">
-                <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-                <span>Зона</span>
-              </div>
-              <p className="text-[14px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug line-clamp-2">
-                {workout.zoneName}
-              </p>
-            </div>
-
-            <div className="bg-[#F8FAFC] dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 p-3">
-              <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 mb-1">
-                <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-                <span>Длительность</span>
-              </div>
-              <p className="text-[14px] font-extrabold text-slate-900 dark:text-slate-50 tabular-nums leading-snug">
-                {workout.durationMinutes} мин
-              </p>
-              <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
-                {workout.items.length} упр.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                triggerLightHaptic();
-                onToggleFavorite();
-              }}
-              aria-pressed={isFavorite}
-              className={`h-11 rounded-2xl border text-[13px] font-bold inline-flex items-center justify-center gap-1.5 px-3 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
-                isFavorite
-                  ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-600 dark:text-rose-400'
-                  : 'bg-[#F8FAFC] dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Heart
-                className={`w-4 h-4 shrink-0 transition-transform ${
-                  isFavorite
-                    ? 'fill-rose-500 text-rose-500 scale-105'
-                    : 'text-slate-400 dark:text-slate-400'
-                }`}
+          {/* Compact Zone + Duration / Exercise Count Bar */}
+          <div className="mt-2.5 grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-100 dark:border-slate-700/70 px-3 py-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <MapPin
+                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
                 strokeWidth={2.2}
               />
-              <span className="truncate">
-                {isFavorite ? 'В избранном' : 'В избранное'}
+              <span className="text-[12.5px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                {workout.zoneName}
               </span>
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleShareResult}
-              className="h-11 rounded-2xl border bg-[#F8FAFC] dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-[13px] font-bold inline-flex items-center justify-center gap-1.5 px-3 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-            >
-              {isCopied ? (
-                <span className="text-orange-600 dark:text-orange-400 truncate">
-                  Скопировано! ✓
-                </span>
-              ) : (
-                <>
-                  <Share2
-                    className="w-4 h-4 text-orange-500 shrink-0"
-                    strokeWidth={2.2}
-                  />
-                  <span className="truncate">Поделиться</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1 text-[12px] font-bold text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap shrink-0">
+              <Clock
+                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
+                strokeWidth={2.2}
+              />
+              <span>
+                {workout.durationMinutes} мин • {workout.items.length} упр.
+              </span>
+            </div>
           </div>
         </section>
 
-        {/* Live 3D Avatar Evolution Progress Card */}
+        {/* Clickable Live 3D Avatar Evolution Progress Card */}
         <motion.section
           aria-label="Прогресс эволюции 3D-аватара"
           initial={{ opacity: 0, y: 10 }}
@@ -522,43 +480,56 @@ export function WorkoutFinishScreen({
                 delay: 0.12,
               }}
               aria-live="polite"
-              className="flex justify-center mb-2"
+              className="flex justify-center mb-1.5"
             >
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-orange-500 text-white text-xs font-extrabold tracking-tight shadow-md shadow-orange-500/25">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500 text-white text-[11.5px] font-extrabold tracking-tight shadow-md shadow-orange-500/25">
                 ✨ Новый уровень аватара!
               </span>
             </motion.div>
           )}
 
-          <div
-            className={`rounded-3xl p-4 shadow-sm transition-all ${
+          <button
+            type="button"
+            onClick={() => {
+              triggerLightHaptic();
+              onOpenAvatarEvolution();
+            }}
+            aria-label={`Открыть профиль и 3D-аватар. Уровень ${currentLevelInfo.level}: ${currentLevelInfo.title}`}
+            className={`w-full cursor-pointer rounded-3xl p-3.5 shadow-sm hover:border-orange-300 dark:hover:border-orange-400/60 active:scale-[0.99] transition-all text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
               didLevelUp
                 ? 'ring-2 ring-orange-400/50 bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-200/90 dark:from-orange-950/45 dark:to-amber-950/30 dark:border-orange-500/40'
                 : 'bg-gradient-to-br from-white to-orange-50/60 border border-orange-100 dark:from-slate-800/95 dark:to-orange-950/20 dark:border-orange-500/25'
             }`}
           >
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3">
               {/* 3D Avatar Portrait */}
-              <div className="w-16 h-16 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-700/80 overflow-hidden flex-shrink-0">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-700/80 overflow-hidden flex-shrink-0">
                 <img
                   src={avatarImageUrl}
                   alt={`3D-аватар · Уровень ${currentLevelInfo.level}: ${currentLevelInfo.title}`}
-                  className="w-full h-full object-cover object-top scale-125"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top scale-[1.45] translate-y-2"
                 />
               </div>
 
               {/* Level Info & Smooth Animated Progress Bar */}
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[14px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug truncate">
                     Уровень {currentLevelInfo.level}: {currentLevelInfo.title}
                   </h2>
-                  <span className="text-[11.5px] font-bold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
-                    {animatedProgressPercent}%
-                  </span>
+                  <div className="inline-flex items-center gap-0.5 shrink-0">
+                    <span className="text-[11.5px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                      {animatedProgressPercent}%
+                    </span>
+                    <ChevronRight
+                      className="w-4 h-4 text-orange-500 shrink-0"
+                      strokeWidth={2.5}
+                    />
+                  </div>
                 </div>
 
-                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 leading-snug">
+                <p className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 leading-snug truncate">
                   {currentLevelInfo.isMaxLevel ||
                   currentLevelInfo.nextLevelWorkouts === null
                     ? `${currentLevelInfo.completedWorkouts} ${pluralizeWorkoutsCount(currentLevelInfo.completedWorkouts)} · Макс. уровень`
@@ -566,7 +537,7 @@ export function WorkoutFinishScreen({
                 </p>
 
                 <div
-                  className="mt-2.5 w-full h-2.5 rounded-full bg-orange-100/90 dark:bg-slate-700/80 overflow-hidden"
+                  className="mt-2 w-full h-2 rounded-full bg-orange-100/90 dark:bg-slate-700/80 overflow-hidden"
                   role="progressbar"
                   aria-label="Прогресс до следующего уровня аватара"
                   aria-valuenow={animatedProgressPercent}
@@ -574,7 +545,7 @@ export function WorkoutFinishScreen({
                   aria-valuemax={100}
                 >
                   <div
-                    className="bg-orange-500 rounded-full h-2.5 transition-all duration-1000 ease-out"
+                    className="bg-orange-500 rounded-full h-2 transition-all duration-1000 ease-out"
                     style={{ width: `${animatedProgressPercent}%` }}
                   />
                 </div>
@@ -582,31 +553,33 @@ export function WorkoutFinishScreen({
             </div>
 
             {didLevelUp && (
-              <p className="mt-3 pt-2.5 border-t border-orange-200/70 dark:border-orange-500/25 text-[12.5px] font-bold text-orange-700 dark:text-orange-300 text-center leading-snug">
+              <p className="mt-2.5 pt-2 border-t border-orange-200/70 dark:border-orange-500/25 text-[12px] font-bold text-orange-700 dark:text-orange-300 text-center leading-snug">
                 Ваш 3D-персонаж перешёл на новый этап эволюции!
               </p>
             )}
-          </div>
+          </button>
         </motion.section>
 
-        {/* Feeling Check-In */}
+        {/* Compact Feeling Check-In */}
         <section
           aria-labelledby="checkin-heading"
-          className="bg-white dark:bg-slate-800/90 rounded-[26px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_18px_rgba(15,23,42,0.04)] p-5"
+          className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] p-3.5"
         >
-          <h2
-            id="checkin-heading"
-            className="text-[16.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight text-center mb-1"
-          >
-            Как ощущения в этой зоне сейчас?
-          </h2>
-          <p className="text-xs font-medium text-slate-400 dark:text-slate-500 text-center mb-4">
-            {selectedFeeling
-              ? 'Оценка сохранена в историю тренировок'
-              : 'Выберите оценку, чтобы сохранить результат'}
-          </p>
+          <div className="flex items-baseline justify-between gap-2 mb-2.5">
+            <h2
+              id="checkin-heading"
+              className="text-[14px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug"
+            >
+              Как ощущения в этой зоне сейчас?
+            </h2>
+            {selectedFeeling && (
+              <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 shrink-0">
+                Сохранено ✓
+              </span>
+            )}
+          </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             {FEELING_OPTIONS.map((option) => {
               const isSelected = selectedFeeling === option.id;
 
@@ -616,9 +589,9 @@ export function WorkoutFinishScreen({
                   type="button"
                   onClick={() => handleChooseFeeling(option.id)}
                   aria-pressed={isSelected}
-                  className={`relative min-h-[104px] rounded-2xl border px-2 py-3 flex flex-col items-center justify-center gap-2 text-center transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+                  className={`relative rounded-2xl border py-2.5 px-2 flex flex-col items-center justify-center gap-1 text-center transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
                     isSelected
-                      ? 'shadow-[0_4px_14px_rgba(15,23,42,0.08)]'
+                      ? 'shadow-[0_3px_12px_rgba(15,23,42,0.07)]'
                       : 'bg-[#F8FAFC] dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                   style={
@@ -632,15 +605,15 @@ export function WorkoutFinishScreen({
                 >
                   {isSelected && (
                     <span
-                      className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-white"
+                      className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-white"
                       style={{ backgroundColor: accentStrong }}
                     >
-                      <Check className="w-3 h-3" strokeWidth={3} />
+                      <Check className="w-2.5 h-2.5" strokeWidth={3} />
                     </span>
                   )}
 
                   <span
-                    className="text-[30px] leading-none select-none"
+                    className="text-[22px] leading-none select-none"
                     role="img"
                     aria-hidden="true"
                   >
@@ -648,7 +621,7 @@ export function WorkoutFinishScreen({
                   </span>
 
                   <span
-                    className="text-[12px] font-bold leading-tight"
+                    className="text-[11px] font-bold leading-tight"
                     style={{
                       color: isSelected
                         ? accentText
@@ -661,27 +634,6 @@ export function WorkoutFinishScreen({
               );
             })}
           </div>
-
-          {/* Saved Streak Confirmation */}
-          {selectedFeeling && (
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-              className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-center gap-2 text-[13px] font-bold text-slate-700 dark:text-slate-300"
-            >
-              <Flame
-                className="w-4 h-4 text-orange-500 fill-orange-500 shrink-0"
-                strokeWidth={2}
-              />
-              <span>
-                Сохранено · Серия:{' '}
-                <span className="tabular-nums text-slate-900 dark:text-slate-50">
-                  {streakDays} {pluralizeDays(streakDays)}
-                </span>
-              </span>
-            </motion.div>
-          )}
         </section>
 
         {/* Newly Unlocked Achievements Celebration */}
@@ -691,16 +643,16 @@ export function WorkoutFinishScreen({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             aria-labelledby="unlocked-achievements-heading"
-            className="bg-white dark:bg-slate-800/90 rounded-[26px] border border-amber-200/85 dark:border-amber-500/35 shadow-[0_4px_20px_rgba(245,158,11,0.08)] p-4.5 sm:p-5"
+            className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-amber-200/85 dark:border-amber-500/35 shadow-[0_4px_20px_rgba(245,158,11,0.08)] p-3.5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 mb-3">
-              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-100/90 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <Trophy className="w-4 h-4" strokeWidth={2.2} />
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="w-7 h-7 rounded-xl bg-amber-100/90 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Trophy className="w-3.5 h-3.5" strokeWidth={2.2} />
                 </span>
                 <h2
                   id="unlocked-achievements-heading"
-                  className="text-[13px] sm:text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug"
+                  className="text-[13px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug"
                 >
                   {newlyUnlockedAchievements.length === 1
                     ? 'Новое достижение!'
@@ -711,7 +663,7 @@ export function WorkoutFinishScreen({
               <button
                 type="button"
                 onClick={onOpenAchievements}
-                className="inline-flex items-center gap-0.5 text-[11.5px] sm:text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap shrink-0"
               >
                 <span>Все достижения</span>
                 <ChevronRight
@@ -721,24 +673,24 @@ export function WorkoutFinishScreen({
               </button>
             </div>
 
-            <ul className="space-y-2">
+            <ul className="space-y-1.5">
               {newlyUnlockedAchievements.map((item) => {
                 const style = getAchievementAccentStyle(item.accent);
                 return (
                   <li
                     key={item.id}
-                    className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 p-3"
+                    className="flex items-center gap-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 p-2.5"
                   >
                     <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.iconBg} ${style.iconText}`}
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${style.iconBg} ${style.iconText}`}
                     >
-                      <AchievementGlyph icon={item.icon} className="w-5 h-5" />
+                      <AchievementGlyph icon={item.icon} className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[13.5px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                      <p className="text-[13px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
                         {item.title}
                       </p>
-                      <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
                         {item.description}
                       </p>
                     </div>
@@ -749,186 +701,93 @@ export function WorkoutFinishScreen({
           </motion.section>
         )}
 
-        {/* Weekly Activity Chart (Last 7 Days) */}
+        {/* Compact 7-Day Activity Strip */}
         <section
           aria-labelledby="weekly-activity-heading"
-          className="bg-white dark:bg-slate-800/90 rounded-[26px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_18px_rgba(15,23,42,0.04)] p-4.5 sm:p-5"
+          className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] p-3.5"
         >
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: theme.hexSoftBg }}
-              >
-                <BarChart3
-                  className="w-4 h-4"
-                  style={{ color: accentStrong }}
-                  strokeWidth={2.2}
-                />
-              </span>
-              <div className="min-w-0">
-                <h2
-                  id="weekly-activity-heading"
-                  className="text-[14.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight"
-                >
-                  Активность за 7 дней
-                </h2>
-                <p className="text-[11.5px] font-medium text-slate-400 dark:text-slate-500 tabular-nums mt-0.5">
-                  Активных дней: {activeDaysCount} из 7
-                </p>
-              </div>
-            </div>
-
-            <div className="text-right shrink-0">
-              <p
-                className="text-[18px] font-extrabold tabular-nums leading-none"
-                style={{ color: accentText }}
-              >
-                {totalWeekMinutes} мин
-              </p>
-              <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mt-1">
-                за неделю
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <h2
+              id="weekly-activity-heading"
+              className="text-[13.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight"
+            >
+              Активность за 7 дней
+            </h2>
+            <span className="text-[12px] font-bold text-orange-600 dark:text-orange-400 tabular-nums whitespace-nowrap shrink-0">
+              {totalWeekMinutes} мин • {activeDaysCount}/7 дн.
+            </span>
           </div>
 
           <div
-            className="w-full h-[144px]"
-            aria-label="График минут активности за последние 7 дней"
+            className="grid grid-cols-7 gap-1.5 items-end"
+            aria-label="Активность по дням за последние 7 дней"
           >
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={weeklyData}
-                margin={{ top: 18, right: 2, left: 2, bottom: 0 }}
-                barCategoryGap="24%"
-              >
-                <CartesianGrid
-                  vertical={false}
-                  stroke="var(--bf-chart-grid)"
-                  strokeDasharray="3 3"
-                />
-                <XAxis
-                  dataKey="shortLabel"
-                  axisLine={false}
-                  tickLine={false}
-                  interval={0}
-                  tick={({ x, y, payload, index }) => {
-                    const day = weeklyData[index];
-                    const isToday = day?.isToday;
-                    return (
-                      <text
-                        x={x}
-                        y={Number(y) + 12}
-                        textAnchor="middle"
-                        fill={
-                          isToday
-                            ? 'var(--bf-chart-today)'
-                            : 'var(--bf-chart-day)'
-                        }
-                        fontSize={11.5}
-                        fontWeight={isToday ? 800 : 600}
-                      >
-                        {payload.value}
-                      </text>
-                    );
-                  }}
-                />
-                <YAxis
-                  hide
-                  domain={[0, (dataMax: number) => Math.max(dataMax + 5, 15)]}
-                />
-                <Tooltip
-                  cursor={{ fill: 'rgba(148, 163, 184, 0.14)', radius: 8 }}
-                  content={<WeeklyActivityTooltip accentText={accentText} />}
-                />
-                <Bar
-                  dataKey="minutes"
-                  radius={[8, 8, 4, 4]}
-                  maxBarSize={26}
-                  background={{ fill: 'var(--bf-chart-track)', radius: 8 }}
-                  isAnimationActive
-                  animationDuration={550}
+            {weeklyData.map((day) => {
+              const isActive = day.minutes > 0;
+              const barHeightPx = isActive
+                ? Math.max(
+                    20,
+                    Math.round((day.minutes / maxWeekMinutes) * 36)
+                  )
+                : 8;
+
+              return (
+                <div
+                  key={day.dayKey}
+                  title={`${day.fullLabel}: ${day.minutes} мин`}
+                  className="flex flex-col items-center gap-1"
                 >
-                  {weeklyData.map((entry) => (
-                    <Cell
-                      key={entry.dayKey}
-                      fill={
-                        entry.minutes <= 0
-                          ? 'transparent'
-                          : entry.isToday
-                            ? accentStrong
-                            : accentSoftBar
-                      }
-                    />
-                  ))}
-                  <LabelList
-                    dataKey="minutes"
-                    position="top"
-                    offset={5}
-                    formatter={(val: unknown) => {
-                      const num = typeof val === 'number' ? val : Number(val);
-                      return num > 0 ? `${num}` : '';
-                    }}
-                    style={{
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      fill: 'var(--bf-chart-label)',
-                    }}
-                  />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+                  <div className="h-9 w-full flex items-end justify-center">
+                    <div
+                      className={`w-full max-w-[34px] rounded-lg flex items-center justify-center transition-all duration-500 ${
+                        isActive
+                          ? day.isToday
+                            ? 'bg-orange-500 text-white shadow-[0_2px_8px_rgba(249,115,22,0.3)]'
+                            : 'bg-orange-400/85 dark:bg-orange-500/80 text-white'
+                          : 'bg-slate-100 dark:bg-slate-700/70'
+                      }`}
+                      style={{ height: `${barHeightPx}px` }}
+                    >
+                      {isActive && (
+                        <span className="text-[10px] font-extrabold tabular-nums leading-none">
+                          {day.minutes}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={`text-[10.5px] leading-none ${
+                      day.isToday
+                        ? 'font-extrabold text-slate-900 dark:text-slate-50'
+                        : 'font-semibold text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
+                    {day.shortLabel}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
-        {/* Motivational Quote Card */}
-        <section
+
+        {/* Minimal Borderless Motivational Quote */}
+        <p
           aria-label="Цитата дня"
-          className="relative overflow-hidden bg-white dark:bg-slate-800/90 rounded-[26px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_18px_rgba(15,23,42,0.04)] p-5"
+          className="text-xs text-slate-400 dark:text-slate-500 italic text-center py-1 px-2 leading-relaxed"
         >
-          <div className="flex items-start gap-3.5">
-            <span
-              className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 mt-0.5"
-              style={{ backgroundColor: theme.hexSoftBg }}
-            >
-              <Quote
-                className="w-4 h-4"
-                style={{ color: accentStrong }}
-                strokeWidth={2.3}
-              />
-            </span>
-            <blockquote className="min-w-0">
-              <p className="text-[14.5px] font-semibold italic text-slate-800 dark:text-slate-100 leading-relaxed">
-                «{finishQuote}»
-              </p>
-            </blockquote>
-          </div>
-        </section>
+          «{finishQuote}»
+        </p>
       </div>
 
-      {/* Bottom CTAs: "На главную" & "Посмотреть аватар" */}
-      <div className="pt-5 pb-2 space-y-2.5">
+      {/* Pinned Single Primary CTA: "На главную" */}
+      <div className="sticky bottom-3 z-20 pt-2.5">
         <button
           type="button"
           onClick={onGoHome}
-          className="w-full h-[54px] rounded-2xl text-[15.5px] font-bold bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(249,115,22,0.28)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+          className="w-full h-[50px] rounded-2xl text-[15px] font-bold bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center gap-2 shadow-lg shadow-orange-500/20 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
         >
           <Home className="w-[18px] h-[18px]" strokeWidth={2.2} />
           <span>На главную</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            triggerLightHaptic();
-            onOpenAvatarEvolution();
-          }}
-          className="w-full h-[50px] rounded-2xl text-[14.5px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/80 flex items-center justify-center gap-2 shadow-xs active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
-        >
-          <Sparkles
-            className="w-[17px] h-[17px] text-orange-500 shrink-0"
-            strokeWidth={2.2}
-          />
-          <span>Посмотреть аватар</span>
         </button>
       </div>
     </motion.div>

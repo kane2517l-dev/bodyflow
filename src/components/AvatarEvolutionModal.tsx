@@ -37,31 +37,11 @@ interface AvatarEvolutionModalProps {
   onClose: () => void;
 }
 
-const LEVEL_AURA_STYLES: Record<
-  SilhouetteLevelNumber,
-  {
-    primaryClass: string;
-    secondaryClass: string;
-  }
-> = {
-  1: {
-    primaryClass: 'w-44 h-44 bg-orange-200/35 blur-3xl',
-    secondaryClass: 'w-28 h-28 bg-amber-100/40 blur-2xl',
-  },
-  2: {
-    primaryClass: 'w-48 h-48 bg-orange-300/45 blur-3xl',
-    secondaryClass: 'w-32 h-32 bg-amber-200/45 blur-2xl',
-  },
-  3: {
-    primaryClass:
-      'w-52 h-52 bg-gradient-to-tr from-orange-400/50 via-orange-300/55 to-amber-200/50 blur-3xl',
-    secondaryClass: 'w-36 h-36 bg-amber-300/45 blur-2xl',
-  },
-  4: {
-    primaryClass:
-      'w-60 h-60 bg-gradient-to-tr from-amber-400/70 via-orange-300/65 to-yellow-200/70 blur-3xl',
-    secondaryClass: 'w-40 h-40 bg-amber-300/60 blur-2xl',
-  },
+const LEVEL_GLOW_INTENSITY: Record<SilhouetteLevelNumber, string> = {
+  1: 'opacity-85',
+  2: 'opacity-90',
+  3: 'opacity-95',
+  4: 'opacity-100',
 };
 
 export function AvatarEvolutionModal({
@@ -83,12 +63,17 @@ export function AvatarEvolutionModal({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const stagesListRef = useRef<HTMLUListElement | null>(null);
+  const activeStageRef = useRef<HTMLLIElement | null>(null);
 
   const levelInfo = getSilhouetteLevelInfo(completedWorkouts);
+  const nextStage = SILHOUETTE_LEVELS.find(
+    (stage) => stage.level === levelInfo.level + 1
+  );
   const imageUrl = getSilhouetteImageUrl(gender, levelInfo.level);
   const hasError = erroredUrl === imageUrl;
   const isLoaded = loadedUrl === imageUrl && !hasError;
-  const aura = LEVEL_AURA_STYLES[levelInfo.level];
+  const glowIntensityClass = LEVEL_GLOW_INTENSITY[levelInfo.level];
   const userInitials = getUserInitials(userName);
 
   useEffect(() => {
@@ -99,6 +84,21 @@ export function AvatarEvolutionModal({
       setLoadedUrl(imageUrl);
     }
   }, [imageUrl, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const list = stagesListRef.current;
+      const activeEl = activeStageRef.current;
+      if (list && activeEl) {
+        list.scrollTo({
+          left: Math.max(0, activeEl.offsetLeft - list.offsetLeft),
+          behavior: 'auto',
+        });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isOpen, levelInfo.level]);
 
   const handlePhotoFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -152,7 +152,7 @@ export function AvatarEvolutionModal({
             className="relative z-10 w-full max-w-[404px] max-h-[90dvh] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 rounded-[28px] shadow-[0_24px_60px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden"
           >
             {/* Modal Header */}
-            <div className="px-4 sm:px-5 pt-4 pb-2.5 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-4 sm:px-5 pt-3.5 pb-2.5 flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-orange-50 dark:bg-orange-500/15 border border-orange-100/90 dark:border-orange-500/30 flex items-center justify-center shrink-0">
                   <Sparkles
@@ -160,17 +160,12 @@ export function AvatarEvolutionModal({
                     strokeWidth={2.3}
                   />
                 </span>
-                <div className="min-w-0">
-                  <h2
-                    id="profile-modal-title"
-                    className="text-[16.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight"
-                  >
-                    Мой профиль
-                  </h2>
-                  <p className="text-[11px] font-medium text-slate-400 dark:text-slate-400 mt-0.5">
-                    Личные данные и эволюция 3D-аватара
-                  </p>
-                </div>
+                <h2
+                  id="profile-modal-title"
+                  className="text-[16.5px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight truncate"
+                >
+                  Мой профиль
+                </h2>
               </div>
 
               <button
@@ -184,9 +179,9 @@ export function AvatarEvolutionModal({
             </div>
 
             {/* Scrollable Body */}
-            <div className="px-4 sm:px-5 pb-4 overflow-y-auto overscroll-contain">
+            <div className="px-4 sm:px-5 pb-4 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {/* Top Block: Compact User Profile Card */}
-              <div className="mb-3">
+              <div className="mb-2.5">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -195,8 +190,8 @@ export function AvatarEvolutionModal({
                   className="hidden"
                 />
 
-                <div className="flex items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/80 rounded-2xl p-3">
-                  {/* Left: Clickable Photo Circle (w-14 h-14) with Camera Badge + Optional Remove Button */}
+                <div className="flex items-center gap-3 bg-slate-50/80 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/80 rounded-2xl p-2.5">
+                  {/* Left: Clickable Photo Circle with Camera Badge + Optional Remove Button */}
                   <div className="relative shrink-0">
                     <button
                       type="button"
@@ -208,7 +203,7 @@ export function AvatarEvolutionModal({
                           : 'Загрузить фото профиля'
                       }
                       title="Загрузить фото"
-                      className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-white dark:border-slate-700 shadow-sm bg-gradient-to-b from-white via-[#FFFDFB] to-[#FFF7ED] flex items-center justify-center active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:opacity-60"
+                      className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-white dark:border-slate-700 shadow-sm bg-gradient-to-b from-white via-[#FFFDFB] to-[#FFF7ED] flex items-center justify-center active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:opacity-60"
                     >
                       {userPhoto ? (
                         <img
@@ -224,7 +219,8 @@ export function AvatarEvolutionModal({
                         <img
                           src={imageUrl}
                           alt="Портрет 3D-аватара"
-                          className="w-full h-full object-cover object-top scale-125 select-none"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-top scale-[1.75] translate-y-3 select-none"
                         />
                       ) : (
                         <User
@@ -278,43 +274,9 @@ export function AvatarEvolutionModal({
                       type="button"
                       onClick={() => nameInputRef.current?.focus()}
                       aria-label="Редактировать имя"
-                      className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-orange-500 dark:hover:text-orange-400 hover:bg-white/80 dark:hover:bg-slate-700/70 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-orange-500 dark:hover:text-orange-400 hover:bg-white/80 dark:hover:bg-slate-700/70 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
                     >
                       <Pencil className="w-3.5 h-3.5" strokeWidth={2.2} />
-                    </button>
-                  </div>
-
-                  {/* Right: Compact M / Ж Gender Switcher */}
-                  <div
-                    role="group"
-                    aria-label="Выбор пола силуэта"
-                    className="bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 shadow-xs p-0.5 rounded-xl inline-flex items-center shrink-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onChangeGender('m')}
-                      aria-pressed={gender === 'm'}
-                      aria-label="Мужской силуэт"
-                      className={`min-w-[28px] h-7 px-2 rounded-[9px] text-[11.5px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-                        gender === 'm'
-                          ? 'bg-orange-500 text-white shadow-[0_1px_4px_rgba(249,115,22,0.35)]'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      М
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeGender('f')}
-                      aria-pressed={gender === 'f'}
-                      aria-label="Женский силуэт"
-                      className={`min-w-[28px] h-7 px-2 rounded-[9px] text-[11.5px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-                        gender === 'f'
-                          ? 'bg-orange-500 text-white shadow-[0_1px_4px_rgba(249,115,22,0.35)]'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      Ж
                     </button>
                   </div>
                 </div>
@@ -326,67 +288,92 @@ export function AvatarEvolutionModal({
                 )}
               </div>
 
-              <div className="space-y-3">
-                {/* Center Block: Light Studio 3D Avatar Showcase */}
-                <div className="relative w-full rounded-3xl bg-gradient-to-b from-white via-[#FFFDFB] to-[#FFF7ED] border border-slate-100 dark:border-slate-200/80 shadow-[inset_0_-12px_28px_rgba(251,146,60,0.06)] overflow-hidden pt-12 pb-5 px-3 flex flex-col items-center justify-end">
-                  {/* Top-Left Light Level Badge */}
-                  <div className="absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-orange-100 text-slate-800 shadow-sm text-[11.5px] font-bold leading-none">
-                    <Sparkles
-                      className="w-3.5 h-3.5 text-orange-500 shrink-0"
-                      strokeWidth={2.4}
-                    />
-                    <span className="tabular-nums">
-                      Уровень {levelInfo.level} • {levelInfo.title}
-                    </span>
+              <div className="space-y-2.5">
+                {/* Center Block: Volumetric Studio 3D Avatar Showcase */}
+                <div className="relative w-full h-72 sm:h-80 rounded-3xl bg-gradient-to-b from-slate-50 via-orange-50/60 to-orange-100/70 border border-orange-100/90 dark:border-orange-200/30 shadow-[inset_0_-14px_30px_rgba(249,115,22,0.08)] overflow-hidden flex items-center justify-center pt-3 pb-2">
+                  {/* Top-Right Glassmorphic M / Ж Gender Switcher */}
+                  <div
+                    role="group"
+                    aria-label="Выбор пола силуэта"
+                    className="absolute top-3 right-3 z-20 bg-white/80 backdrop-blur-md p-1 rounded-full border border-white/80 shadow-sm inline-flex items-center"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onChangeGender('m')}
+                      aria-pressed={gender === 'm'}
+                      aria-label="Мужской силуэт"
+                      className={`min-w-[30px] h-7 px-2 rounded-full text-[11.5px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                        gender === 'm'
+                          ? 'bg-orange-500 text-white shadow-[0_1px_4px_rgba(249,115,22,0.35)]'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      М
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeGender('f')}
+                      aria-pressed={gender === 'f'}
+                      aria-label="Женский силуэт"
+                      className={`min-w-[30px] h-7 px-2 rounded-full text-[11.5px] font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                        gender === 'f'
+                          ? 'bg-orange-500 text-white shadow-[0_1px_4px_rgba(249,115,22,0.35)]'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Ж
+                    </button>
                   </div>
 
-                  {/* Soft Decorative Warm Studio Glow Behind Character (Scales with Level) */}
+                  {/* Studio Backdrop: 2 Thin Concentric Rings + Calm Breathing Radial Glow */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex items-center justify-center pt-4"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
                   >
+                    <div className="w-60 h-60 sm:w-68 sm:h-68 border border-white/60 rounded-full" />
+                    <div className="absolute w-40 h-40 sm:w-44 sm:h-44 border border-white/60 rounded-full" />
                     <div
-                      className={`rounded-full transition-all duration-500 ${aura.primaryClass}`}
-                    />
-                    <div
-                      className={`absolute rounded-full transition-all duration-500 ${aura.secondaryClass}`}
-                    />
+                      className={`absolute transition-opacity duration-500 ${glowIntensityClass}`}
+                    >
+                      <div className="w-56 h-56 rounded-full bg-gradient-to-tr from-orange-300/45 via-amber-200/40 to-transparent blur-2xl bf-studio-glow" />
+                    </div>
                   </div>
 
-                  {/* Subtle Studio Podium Floor Shadow Under Feet */}
+                  {/* Studio 3D Podium Platform & Soft Contact Shadow Under Sneakers */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center justify-center"
+                    className="pointer-events-none absolute bottom-2 sm:bottom-2.5 left-1/2 -translate-x-1/2 z-[5] flex items-center justify-center"
                   >
-                    <div className="w-44 h-6 rounded-full bg-slate-900/[0.06] blur-md" />
-                    <div className="absolute w-28 h-2.5 rounded-full bg-orange-950/[0.1] blur-[3px]" />
+                    <div className="w-48 h-8 rounded-[100%] bg-white/75 border border-orange-200/60 shadow-inner" />
+                    <div className="absolute w-28 h-3 bg-slate-900/15 blur-md rounded-full" />
                   </div>
 
                   {/* Loading Shimmer */}
                   {!isLoaded && !hasError && (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center pt-8"
+                      className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center"
                     >
-                      <div className="w-28 h-52 rounded-full bg-orange-200/25 animate-pulse blur-2xl" />
+                      <div className="w-28 h-48 rounded-full bg-orange-200/30 animate-pulse blur-2xl" />
                     </div>
                   )}
 
-                  {/* Full-Height Transparent PNG 3D Avatar Image with soft drop shadow */}
+                  {/* Full-Height Transparent PNG 3D Avatar Image */}
                   {!hasError ? (
                     <img
                       key={imageUrl}
                       ref={imgRef}
                       src={imageUrl}
                       alt={`Аватар: Уровень ${levelInfo.level} — ${levelInfo.title}`}
+                      referrerPolicy="no-referrer"
                       onLoad={() => setLoadedUrl(imageUrl)}
                       onError={() => setErroredUrl(imageUrl)}
-                      className={`relative z-10 h-72 sm:h-80 w-full object-contain drop-shadow-md select-none transition-opacity duration-300 ease-out ${
+                      className={`h-full w-auto object-contain scale-[1.12] origin-center relative z-10 drop-shadow-[0_12px_20px_rgba(249,115,22,0.15)] select-none transition-opacity duration-300 ease-out ${
                         isLoaded ? 'opacity-100' : 'opacity-0'
                       }`}
                     />
                   ) : (
-                    <div className="relative z-10 h-72 sm:h-80 w-full flex flex-col items-center justify-center text-center px-6">
+                    <div className="relative z-10 h-full w-full flex flex-col items-center justify-center text-center px-6">
                       <span className="w-16 h-16 rounded-2xl bg-white border border-orange-100 shadow-sm flex items-center justify-center mb-2.5 text-orange-400">
                         <User className="w-8 h-8" strokeWidth={1.7} />
                       </span>
@@ -416,14 +403,14 @@ export function AvatarEvolutionModal({
                   <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums mb-2">
                     Завершено: {levelInfo.completedWorkouts}{' '}
                     {pluralizeWorkoutsCount(levelInfo.completedWorkouts)}
-                    {!levelInfo.isMaxLevel && (
+                    {!levelInfo.isMaxLevel && nextStage && (
                       <>
                         {' '}
-                        · Ещё{' '}
+                        • Ещё{' '}
                         <span className="font-bold text-slate-700 dark:text-slate-200">
                           {remainingWorkouts}
                         </span>{' '}
-                        до следующего
+                        до уровня «{nextStage.title}»
                       </>
                     )}
                   </p>
@@ -445,13 +432,14 @@ export function AvatarEvolutionModal({
                   </div>
                 </div>
 
-                {/* Bottom Block 2: 4 Evolution Stages Grid */}
-                <div className="pb-4">
+                {/* Bottom Block 2: Horizontal Scrollable Evolution Stages Rail */}
+                <div className="pb-1">
                   <p className="text-[11.5px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">
                     Этапы эволюции
                   </p>
                   <ul
-                    className="grid grid-cols-2 gap-2"
+                    ref={stagesListRef}
+                    className="flex gap-2.5 overflow-x-auto pb-1 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     aria-label="Этапы эволюции аватара"
                   >
                     {SILHOUETTE_LEVELS.map((stage) => {
@@ -461,7 +449,8 @@ export function AvatarEvolutionModal({
                       return (
                         <li
                           key={stage.level}
-                          className={`rounded-2xl px-3 py-2.5 border transition-colors ${
+                          ref={isCurrent ? activeStageRef : null}
+                          className={`min-w-[132px] shrink-0 snap-start rounded-2xl px-3 py-2 border transition-colors ${
                             isCurrent
                               ? 'bg-orange-50/60 dark:bg-orange-500/10 border-orange-300 dark:border-orange-500/50 shadow-[0_2px_8px_rgba(249,115,22,0.08)]'
                               : isUnlocked
@@ -471,7 +460,7 @@ export function AvatarEvolutionModal({
                         >
                           <div className="flex items-center justify-between gap-1.5 mb-0.5">
                             <span
-                              className={`text-[10.5px] font-extrabold uppercase tracking-wide ${
+                              className={`text-[10px] font-extrabold uppercase tracking-wide ${
                                 isCurrent
                                   ? 'text-orange-600 dark:text-orange-400'
                                   : isUnlocked
@@ -502,20 +491,18 @@ export function AvatarEvolutionModal({
                             )}
                           </div>
 
-                          <div className="flex items-baseline justify-between gap-1.5">
-                            <p
-                              className={`text-[13px] font-extrabold leading-tight ${
-                                isUnlocked
-                                  ? 'text-slate-900 dark:text-slate-50'
-                                  : 'text-slate-500 dark:text-slate-400'
-                              }`}
-                            >
-                              {stage.title}
-                            </p>
-                            <span className="text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
-                              {stage.rangeLabel}
-                            </span>
-                          </div>
+                          <p
+                            className={`text-[13px] font-extrabold leading-tight ${
+                              isUnlocked
+                                ? 'text-slate-900 dark:text-slate-50'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {stage.title}
+                          </p>
+                          <p className="text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums mt-0.5">
+                            {stage.rangeLabel}
+                          </p>
                         </li>
                       );
                     })}
