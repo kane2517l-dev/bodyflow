@@ -88,16 +88,6 @@ export function Header({
           <span className="tabular-nums leading-none">{streakDays}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label="Настройки и тема"
-          title="Настройки и тема"
-          className="w-10 h-10 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-95 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-        >
-          <Settings className="w-[17px] h-[17px]" strokeWidth={2} />
-        </button>
-
         {/* Unified Smart Profile Circle with Level Progress Ring */}
         <button
           type="button"
@@ -108,7 +98,7 @@ export function Header({
               ? `${userName.trim()} · Уровень ${avatarLevel}`
               : `Мой профиль · Уровень ${avatarLevel}`
           }
-          className="relative w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 active:scale-[0.95] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
+          className="relative w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
         >
           {/* Thin SVG Progress Ring */}
           <svg
@@ -169,6 +159,16 @@ export function Header({
           <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-sm whitespace-nowrap leading-none tabular-nums">
             Ур. {avatarLevel}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="Настройки и тема"
+          title="Настройки и тема"
+          className="w-10 h-10 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-95 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+        >
+          <Settings className="w-[17px] h-[17px]" strokeWidth={2} />
         </button>
       </div>
     </header>
