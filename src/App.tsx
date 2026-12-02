@@ -3,7 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
 import { BodyMap } from './components/BodyMap';
-import { DailyMotivation } from './components/DailyMotivation';
+import { DailyTipModal } from './components/DailyMotivation';
 import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
 import { Header } from './components/Header';
 import { HistorySheet, HistorySheetTab } from './components/HistorySheet';
@@ -120,6 +120,7 @@ export default function App() {
   const [isAvatarEvolutionOpen, setIsAvatarEvolutionOpen] =
     useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
+  const [isDailyTipOpen, setIsDailyTipOpen] = useState<boolean>(false);
   const [userPhoto, setUserPhoto] = useState<string | null>(() =>
     loadUserPhoto()
   );
@@ -212,7 +213,8 @@ export default function App() {
     isHistoryOpen ||
     isSettingsOpen ||
     isAvatarEvolutionOpen ||
-    isSafetyModalOpen;
+    isSafetyModalOpen ||
+    isDailyTipOpen;
 
   useEffect(() => {
     if (screen !== 'home') {
@@ -693,13 +695,9 @@ export default function App() {
                 onOpenSettings={() => setIsSettingsOpen(true)}
               />
 
-              <main className="flex-1 flex flex-col gap-2.5 sm:gap-4 pt-2.5 sm:pt-3.5 pb-8 sm:pb-6">
+              <main className="flex-1 flex flex-col gap-2.5 sm:gap-3.5 pt-2.5 sm:pt-3 pb-8 sm:pb-6">
                 <div className="px-4">
                   <ModeTabs mode={mode} onChange={handleModeChange} />
-                </div>
-
-                <div className="px-4">
-                  <DailyMotivation />
                 </div>
 
                 <div className="px-4">
@@ -711,6 +709,7 @@ export default function App() {
                     onChangeSide={setSide}
                     onSelectZone={handleSelectZone}
                     onOpenZoneExercises={handleQuickOpenZoneExercises}
+                    onOpenDailyTip={() => setIsDailyTipOpen(true)}
                   />
                 </div>
 
@@ -876,6 +875,12 @@ export default function App() {
             saveUserName(nextName);
           }}
           onClose={() => setIsAvatarEvolutionOpen(false)}
+        />
+
+        {/* On-Demand Daily Tip Modal */}
+        <DailyTipModal
+          isOpen={isDailyTipOpen}
+          onClose={() => setIsDailyTipOpen(false)}
         />
 
         {/* Settings & Theme Bottom Sheet */}

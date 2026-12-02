@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, RotateCw } from 'lucide-react';
+import { ArrowRight, Lightbulb } from 'lucide-react';
 import {
   BACK_ZONES,
   BodySide,
@@ -19,6 +19,7 @@ interface BodyMapProps {
   onChangeSide: (side: BodySide) => void;
   onSelectZone: (zone: BodyZone) => void;
   onOpenZoneExercises?: (zone: BodyZone) => void;
+  onOpenDailyTip?: () => void;
 }
 
 interface ZoneSvgSpec {
@@ -256,9 +257,9 @@ const FRONT_ZONE_SPECS: ZoneSvgSpec[] = [
       'M 193.5,431 L 205,431 C 208.5,439 214,446 215,451.5 C 215.5,456 209.5,459 202,458.5 C 195,458 191,454.5 191,449 C 191,443 192.5,437 193.5,431 Z',
       'M 166.5,431 L 155,431 C 151.5,439 146,446 145,451.5 C 144.5,456 150.5,459 158,458.5 C 165,458 169,454.5 169,449 C 169,443 167.5,437 166.5,431 Z',
     ],
-    labelSide: 'right',
+    labelSide: 'left',
     labelY: 446,
-    anchorX: 204,
+    anchorX: 156,
     anchorY: 446,
   },
 ];
@@ -337,6 +338,7 @@ export function BodyMap({
   onChangeSide,
   onSelectZone,
   onOpenZoneExercises,
+  onOpenDailyTip,
 }: BodyMapProps) {
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null);
   const [pressedZoneId, setPressedZoneId] = useState<string | null>(null);
@@ -375,12 +377,12 @@ export function BodyMap({
   return (
     <section
       aria-label="Интерактивная карта тела"
-      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-3.5 pt-2.5 pb-2.5 sm:pt-3.5 sm:pb-3.5 transition-colors"
+      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-2.5 pt-3 pb-2.5 sm:px-3.5 sm:pt-3.5 sm:pb-3 transition-colors"
     >
       {/* Top bar inside card: guidance / active zone + Front/Back switcher */}
-      <div className="flex items-center justify-between gap-2 mb-1 sm:mb-2">
+      <div className="flex items-center justify-between gap-2 mb-1 px-0.5">
         <div className="min-w-0">
-          <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-1 tabular-nums">
+          <p className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-0.5 tabular-nums">
             {activeZone
               ? activeZoneCount > 0
                 ? `Выбранная зона · выполнено ${activeZoneCount}`
@@ -457,7 +459,7 @@ export function BodyMap({
       </div>
 
       {/* Interactive 2D SVG Canvas */}
-      <div className="relative flex items-center justify-center pb-4 sm:pb-6">
+      <div className="relative flex items-center justify-center pb-0.5">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={side}
@@ -467,9 +469,9 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <div className="relative w-full max-w-[264px] sm:max-w-[330px] aspect-[360/472] select-none">
+            <div className="relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] aspect-[328/462] select-none">
               <svg
-                viewBox="0 0 360 472"
+                viewBox="16 6 328 462"
                 className="w-full h-full block overflow-visible"
                 role="img"
                 aria-label={
@@ -608,7 +610,7 @@ export function BodyMap({
                 const strokeWidth = isHighlighted ? 1.65 : isWorked ? 1.15 : 1;
 
                 const isLeft = spec.labelSide === 'left';
-                const lineStartX = isLeft ? 94 : 266;
+                const lineStartX = isLeft ? 98 : 262;
                 const isPressed = pressedZoneId === zone.id;
 
                 return (
@@ -748,10 +750,10 @@ export function BodyMap({
                         isLeft ? 'items-end text-right' : 'items-start text-left'
                       }`}
                       style={{
-                        top: `${(spec.labelY / 472) * 100}%`,
+                        top: `${((spec.labelY - 6) / 462) * 100}%`,
                         ...(isLeft
-                          ? { left: '-16px', right: '75%' }
-                          : { left: '75%', right: '-16px' }),
+                          ? { left: '-8px', right: '75.5%' }
+                          : { left: '75.5%', right: '-8px' }),
                         backgroundColor: isHighlighted
                           ? theme.hexSoftBg
                           : undefined,
@@ -765,7 +767,7 @@ export function BodyMap({
                           }`}
                         >
                           <span
-                            className="text-[10.5px] min-[400px]:text-[11px] leading-[1.18] whitespace-nowrap transition-colors"
+                            className="text-[10px] min-[375px]:text-[10.5px] min-[400px]:text-[11px] leading-[1.16] whitespace-nowrap transition-colors"
                             style={{
                               fontWeight: isHighlighted ? 700 : 600,
                               color: isHighlighted
@@ -778,7 +780,7 @@ export function BodyMap({
                           {isWorked && lineIdx === badgeLineIndex && (
                             <span
                               aria-hidden="true"
-                              className="text-[10px] leading-none px-1.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-medium ml-1 whitespace-nowrap tabular-nums shrink-0"
+                              className="text-[9.5px] min-[375px]:text-[10px] leading-none px-1.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-medium ml-1 whitespace-nowrap tabular-nums shrink-0"
                             >
                               {countText}
                             </span>
@@ -793,16 +795,18 @@ export function BodyMap({
           </motion.div>
         </AnimatePresence>
 
-        {/* Quick flip button in dedicated bottom-right space below feet label */}
-        <button
-          type="button"
-          onClick={() => onChangeSide(side === 'front' ? 'back' : 'front')}
-          aria-label="Повернуть карту тела"
-          className="absolute bottom-0 right-0 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.06)] flex items-center justify-center active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          title={side === 'front' ? 'Показать вид сзади' : 'Показать вид спереди'}
-        >
-          <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.1} />
-        </button>
+        {/* On-demand "Совет дня" button in bottom-right corner of the body map card */}
+        {onOpenDailyTip && (
+          <button
+            type="button"
+            onClick={onOpenDailyTip}
+            aria-label="Совет дня"
+            title="Совет дня"
+            className="absolute bottom-0 right-0.5 w-10 h-10 rounded-full bg-orange-50/90 dark:bg-orange-500/15 hover:bg-orange-100 dark:hover:bg-orange-500/25 border border-orange-200/80 dark:border-orange-500/35 text-orange-500 dark:text-orange-400 shadow-sm flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+          >
+            <Lightbulb className="w-[18px] h-[18px]" strokeWidth={2.2} />
+          </button>
+        )}
       </div>
     </section>
   );

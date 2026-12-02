@@ -46,6 +46,8 @@ const CLOUDINARY_BASE_URL =
   'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto';
 const CLOUDINARY_VIDEO_URL =
   'https://res.cloudinary.com/esaxqubt/video/upload/q_auto';
+const AUTHOR_PORTRAIT_URL =
+  'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto/author-konstantin';
 export const BG_MUSIC_URL =
   'https://res.cloudinary.com/esaxqubt/video/upload/v1795949824/bg-music.mp3.mp3';
 export const MUSIC_STORAGE_KEY = 'bodyflow_music_enabled';
@@ -123,6 +125,10 @@ export function WorkoutPlayer({
   const [isIntroPreparing, setIsIntroPreparing] = useState<boolean>(
     () => isFullBodyWorkout && isVoiceEnabled
   );
+  const [isAuthorOverlayVisible, setIsAuthorOverlayVisible] = useState<boolean>(
+    () => isFullBodyWorkout && isVoiceEnabled
+  );
+  const [isAuthorPhotoError, setIsAuthorPhotoError] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isMusicEnabled, setIsMusicEnabled] = useState<boolean>(() =>
@@ -135,6 +141,8 @@ export function WorkoutPlayer({
 
   const completedNotifiedRef = useRef(false);
   const initialMountHandledRef = useRef(false);
+  const cancelIntroRef = useRef<(() => void) | null>(null);
+  const overlayFadeTimerRef = useRef<number | null>(null);
   const firstExerciseRef = useRef(workout.items[0]?.exercise ?? null);
   firstExerciseRef.current = workout.items[0]?.exercise ?? null;
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -207,6 +215,12 @@ export function WorkoutPlayer({
     warmUpSpeech();
     registerBackgroundMusicElement(audioRef.current, BG_MUSIC_BASE_VOLUME);
     return () => {
+      if (overlayFadeTimerRef.current !== null) {
+        window.clearTimeout(overlayFadeTimerRef.current);
+        overlayFadeTimerRef.current = null;
+      }
+      cancelIntroRef.current?.();
+      cancelIntroRef.current = null;
       stopVoice();
       if (audioRef.current) {
         audioRef.current.pause();
@@ -374,28 +388,55 @@ export function WorkoutPlayer({
     }
   }, [phase, onComplete, workout]);
 
+  const dismissIntroImmediately = useCallback(() => {
+    if (overlayFadeTimerRef.current !== null) {
+      window.clearTimeout(overlayFadeTimerRef.current);
+      overlayFadeTimerRef.current = null;
+    }
+    cancelIntroRef.current?.();
+    cancelIntroRef.current = null;
+    stopVoice();
+    setIsIntroPreparing(false);
+    setIsAuthorOverlayVisible(false);
+  }, []);
+
   // Immediately stop voice output and clear intro wait on pause, exit modal, mute, or voice toggle off
   useEffect(() => {
     if (isPaused || isExitConfirmOpen || isMuted || !isVoiceEnabled) {
-      stopVoice();
-      setIsIntroPreparing(false);
+      dismissIntroImmediately();
     }
-  }, [isPaused, isExitConfirmOpen, isMuted, isVoiceEnabled]);
+  }, [isPaused, isExitConfirmOpen, isMuted, isVoiceEnabled, dismissIntroImmediately]);
 
   // Special full-body scenario voice greeting ("Приготовьтесь" phase before countdown starts)
   useEffect(() => {
     if (!isIntroPreparing) return;
     if (!isVoiceActiveRef.current || isPausedOrDialogRef.current) {
       setIsIntroPreparing(false);
+      setIsAuthorOverlayVisible(false);
       return;
     }
 
     const cancelIntro = playVoiceMp3Once(
       VOICE_CUES.introFullBody.ids[0],
       (outcome) => {
+        cancelIntroRef.current = null;
         if (outcome === 'cancelled') return;
 
         setIsIntroPreparing(false);
+
+        if (outcome === 'ended') {
+          // Smooth 500ms fade-out of the author greeting card before unmounting it
+          if (overlayFadeTimerRef.current !== null) {
+            window.clearTimeout(overlayFadeTimerRef.current);
+          }
+          overlayFadeTimerRef.current = window.setTimeout(() => {
+            setIsAuthorOverlayVisible(false);
+            overlayFadeTimerRef.current = null;
+          }, 520);
+        } else {
+          // Missing MP3 or load error -> immediately dismiss greeting card without blocking
+          setIsAuthorOverlayVisible(false);
+        }
 
         if (!isVoiceActiveRef.current || isPausedOrDialogRef.current) return;
 
@@ -414,8 +455,13 @@ export function WorkoutPlayer({
       }
     );
 
+    cancelIntroRef.current = cancelIntro;
+
     return () => {
       cancelIntro();
+      if (cancelIntroRef.current === cancelIntro) {
+        cancelIntroRef.current = null;
+      }
     };
   }, [isIntroPreparing, speakCues]);
 
@@ -672,11 +718,20 @@ export function WorkoutPlayer({
     setSecondsLeft(fitnessRestDuration);
   };
 
+  const handleSkipIntro = () => {
+    unlockAudio();
+    triggerLightHaptic();
+    dismissIntroImmediately();
+    const firstExercise = firstExerciseRef.current;
+    if (firstExercise && !isMutedRef.current && isVoiceEnabledRef.current) {
+      speakCues([getExerciseVoiceCue(firstExercise)]);
+    }
+  };
+
   const handlePrevious = () => {
     unlockAudio();
-    if (isIntroPreparing) {
-      stopVoice();
-      setIsIntroPreparing(false);
+    if (isIntroPreparing || isAuthorOverlayVisible) {
+      dismissIntroImmediately();
     }
 
     if (phase === 'rest') {
@@ -717,9 +772,8 @@ export function WorkoutPlayer({
 
   const handleSkip = () => {
     unlockAudio();
-    if (isIntroPreparing) {
-      stopVoice();
-      setIsIntroPreparing(false);
+    if (isIntroPreparing || isAuthorOverlayVisible) {
+      dismissIntroImmediately();
     }
 
     if (phase === 'rest') {
@@ -989,13 +1043,19 @@ export function WorkoutPlayer({
 
       {/* 2. Single-Screen Center Content: Media + Floating Glass Timer + Compact Description */}
       <main className="flex-1 flex flex-col justify-start px-3.5 sm:px-4 pt-2.5 pb-2 gap-2.5 min-h-0">
-        {/* Media Frame with Embedded Bottom-Left Glass Timer */}
+        {/* Media Frame with Embedded Glass Timer + Author Greeting Overlay */}
         {displayExercise && (
           <div
-            className={`relative w-full aspect-[4/3] max-h-[42dvh] sm:max-h-[320px] rounded-[22px] border shadow-[0_2px_14px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.28)] overflow-hidden shrink-0 transition-colors ${
+            className={`relative w-full rounded-[22px] border shadow-[0_2px_14px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.28)] overflow-hidden shrink-0 transition-colors ${
+              isAuthorOverlayVisible
+                ? 'min-h-[354px] sm:min-h-[396px]'
+                : 'aspect-[4/3] max-h-[42dvh] sm:max-h-[320px]'
+            } ${
               isRestPhase
                 ? 'border-emerald-200/80 dark:border-emerald-500/35'
-                : 'border-slate-200/80 dark:border-slate-700/80'
+                : isAuthorOverlayVisible
+                  ? 'border-orange-200/80 dark:border-orange-500/30'
+                  : 'border-slate-200/80 dark:border-slate-700/80'
             } ${
               mediaStage === 'svg'
                 ? 'bg-white dark:bg-slate-800/90'
@@ -1046,8 +1106,63 @@ export function WorkoutPlayer({
               </motion.div>
             )}
 
+            {/* Author Greeting Studio Overlay (shown during voice-intro-fullbody) */}
+            {isAuthorOverlayVisible && (
+              <div
+                className={`absolute inset-0 z-30 bg-gradient-to-b from-white via-orange-50/40 to-orange-100/50 flex flex-col items-center justify-center p-5 pt-[72px] text-center transition-opacity duration-500 ${
+                  isIntroPreparing
+                    ? 'opacity-100 pointer-events-auto'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {/* Portrait with Live Coach Voice Pulse */}
+                <div className="relative flex items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-2 rounded-full border-2 border-orange-400/35 bg-orange-400/10 animate-ping [animation-duration:2.2s]"
+                  />
+                  <div className="relative z-10 rounded-full ring-4 ring-orange-400/30">
+                    {!isAuthorPhotoError ? (
+                      <img
+                        src={AUTHOR_PORTRAIT_URL}
+                        alt="Автор приложения Константин"
+                        referrerPolicy="no-referrer"
+                        onError={() => setIsAuthorPhotoError(true)}
+                        className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover object-top border-4 border-white shadow-lg select-none"
+                      />
+                    ) : (
+                      <div
+                        aria-label="Автор приложения Константин"
+                        className="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-4 border-white shadow-lg bg-gradient-to-br from-orange-100 via-orange-50 to-amber-100 flex items-center justify-center text-orange-600 text-5xl sm:text-6xl font-extrabold select-none"
+                      >
+                        К
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Two-Line Author Caption */}
+                <p className="text-base sm:text-lg font-bold text-slate-900 mt-4 leading-snug">
+                  Автор приложения Константин
+                </p>
+                <p className="text-xs sm:text-sm text-orange-600/90 font-medium mt-0.5 leading-snug">
+                  (персональный тренер, нутрициолог)
+                </p>
+
+                {/* Prominent Skip Greeting & Immediate Start Button */}
+                <button
+                  type="button"
+                  onClick={handleSkipIntro}
+                  className="mt-5 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 active:scale-[0.98] text-white text-sm font-semibold shadow-md shadow-orange-500/25 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
+                >
+                  <span>Пропустить и начать комплекс</span>
+                  <SkipForward className="w-4 h-4 shrink-0" strokeWidth={2.3} />
+                </button>
+              </div>
+            )}
+
             {/* Subtle top-left badge during Rest to clarify upcoming preview */}
-            {isRestPhase && (
+            {isRestPhase && !isAuthorOverlayVisible && (
               <div className="absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 dark:bg-emerald-950/80 backdrop-blur-md border border-emerald-200/80 dark:border-emerald-500/35 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shadow-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span>
@@ -1058,8 +1173,12 @@ export function WorkoutPlayer({
               </div>
             )}
 
-            {/* Floating Glassmorphic Timer Capsule (Bottom-Left over Media) */}
-            <div className="absolute bottom-3 left-3 z-20 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-white/70 dark:border-slate-700/70 shadow-lg rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+            {/* Floating Glassmorphic Timer Capsule */}
+            <div
+              className={`absolute left-3 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-white/70 dark:border-slate-700/70 shadow-lg rounded-2xl px-3.5 py-2 flex items-center gap-2.5 transition-all ${
+                isAuthorOverlayVisible ? 'top-3 z-40' : 'bottom-3 z-20'
+              }`}
+            >
               {/* Compact SVG Progress Ring */}
               <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
                 <svg
@@ -1321,8 +1440,7 @@ export function WorkoutPlayer({
                 <button
                   type="button"
                   onClick={() => {
-                    stopVoice();
-                    setIsIntroPreparing(false);
+                    dismissIntroImmediately();
                     if (audioRef.current) {
                       audioRef.current.pause();
                       audioRef.current.currentTime = 0;

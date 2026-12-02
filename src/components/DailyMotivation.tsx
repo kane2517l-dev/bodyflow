@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Lightbulb, RefreshCw } from 'lucide-react';
+import { Lightbulb, RefreshCw, X } from 'lucide-react';
 
 export const DAILY_MOTIVATION_TIPS: readonly string[] = [
   'Расслабь плечи и опусти их вниз от ушей — шея сразу почувствует лёгкость.',
@@ -23,8 +23,24 @@ const INITIAL_TIP_INDEX = Math.floor(
   Math.random() * DAILY_MOTIVATION_TIPS.length
 );
 
-export function DailyMotivation() {
+interface DailyTipModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function DailyTipModal({ isOpen, onClose }: DailyTipModalProps) {
   const [tipIndex, setTipIndex] = useState<number>(INITIAL_TIP_INDEX);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   const handleNextTip = () => {
     setTipIndex((prev) => {
@@ -40,44 +56,96 @@ export function DailyMotivation() {
   const currentTip = DAILY_MOTIVATION_TIPS[tipIndex];
 
   return (
-    <aside
-      aria-label="Совет дня"
-      className="bg-gradient-to-r from-orange-50/50 to-amber-50/30 dark:from-slate-800/95 dark:to-orange-950/20 rounded-2xl border border-orange-100/80 dark:border-orange-500/25 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.22)] py-2.5 px-3.5 flex items-start gap-2.5 transition-colors"
-    >
-      <span
-        aria-hidden="true"
-        className="w-7 h-7 rounded-xl bg-white/90 dark:bg-orange-500/15 border border-orange-100/80 dark:border-orange-500/20 text-orange-500 dark:text-orange-400 flex items-center justify-center shrink-0 mt-0.5"
-      >
-        <Lightbulb className="w-3.5 h-3.5" strokeWidth={2.2} />
-      </span>
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="daily-tip-modal-title"
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-slate-900/40 dark:bg-black/70 backdrop-blur-[3px]"
+          />
 
-      <div className="min-w-0 flex-1">
-        <p className="text-[10.5px] font-bold uppercase tracking-wide text-orange-600/90 dark:text-orange-400 leading-none mb-1">
-          Совет дня
-        </p>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.p
-            key={tipIndex}
-            initial={{ opacity: 0, y: 2 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -2 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="text-[12.5px] font-medium text-slate-700 dark:text-slate-200 leading-snug"
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="relative z-10 w-full max-w-[356px] bg-white dark:bg-slate-900 border border-orange-100/90 dark:border-slate-700/80 rounded-[26px] shadow-[0_24px_60px_rgba(15,23,42,0.18)] p-5"
           >
-            {currentTip}
-          </motion.p>
-        </AnimatePresence>
-      </div>
+            {/* Header */}
+            <div className="flex items-center justify-between gap-3 mb-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  aria-hidden="true"
+                  className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-500/15 border border-orange-100/90 dark:border-orange-500/30 text-orange-500 flex items-center justify-center shrink-0"
+                >
+                  <Lightbulb className="w-[18px] h-[18px]" strokeWidth={2.2} />
+                </span>
+                <h2
+                  id="daily-tip-modal-title"
+                  className="text-[16px] font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-tight"
+                >
+                  Совет дня
+                </h2>
+              </div>
 
-      <button
-        type="button"
-        onClick={handleNextTip}
-        aria-label="Показать другой совет"
-        title="Другой совет"
-        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-      >
-        <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.1} />
-      </button>
-    </aside>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Закрыть совет дня"
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                <X className="w-5 h-5" strokeWidth={2.2} />
+              </button>
+            </div>
+
+            {/* Tip Content */}
+            <div className="rounded-2xl bg-gradient-to-br from-orange-50/70 via-amber-50/35 to-white dark:from-slate-800/90 dark:via-slate-800/80 dark:to-orange-950/20 border border-orange-100/80 dark:border-orange-500/20 p-4 min-h-[96px] flex items-center">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.p
+                  key={tipIndex}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="text-[14.5px] font-medium text-slate-700 dark:text-slate-100 leading-relaxed"
+                >
+                  {currentTip}
+                </motion.p>
+              </AnimatePresence>
+            </div>
+
+            {/* Footer Controls */}
+            <div className="mt-4 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleNextTip}
+                aria-label="Показать другой совет"
+                className="flex-1 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[13.5px] font-bold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                <RefreshCw className="w-4 h-4 text-orange-500 shrink-0" strokeWidth={2.2} />
+                <span>Другой совет</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-11 px-5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-[13.5px] font-bold shadow-sm shadow-orange-500/20 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                Закрыть
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }
