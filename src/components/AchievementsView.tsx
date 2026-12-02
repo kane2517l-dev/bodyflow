@@ -214,7 +214,7 @@ export function AchievementsGrid({
         : 'Продолжайте в том же темпе, чтобы собрать все награды';
 
   return (
-    <div className="overflow-y-auto space-y-3.5 mb-5 pr-0.5 flex-1">
+    <div className="overflow-y-auto space-y-3.5 pb-2 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="bg-[#F8FAFC] dark:bg-slate-800/80 rounded-2xl p-3.5 border border-slate-200/75 dark:border-slate-700/75">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2">

@@ -59,6 +59,17 @@ export function HistorySheet({
     }
   }, [isOpen, initialTab]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -82,9 +93,9 @@ export function HistorySheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-            className="relative z-10 w-full max-w-md bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-700/80 rounded-t-[28px] shadow-[0_-8px_32px_rgba(15,23,42,0.14)] px-5 pt-3 pb-safe max-h-[85dvh] flex flex-col"
+            className="relative z-10 w-full max-w-md bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-700/80 rounded-t-[28px] shadow-[0_-8px_32px_rgba(15,23,42,0.14)] px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[85dvh] flex flex-col"
           >
-            <div className="w-10 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-4 shrink-0" />
+            <div className="w-10 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-3.5 shrink-0" />
 
             <div className="flex items-center justify-between gap-2 mb-3.5 shrink-0">
               <div className="min-w-0">
@@ -92,9 +103,7 @@ export function HistorySheet({
                   id="history-sheet-title"
                   className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight leading-snug"
                 >
-                  {activeTab === 'history'
-                    ? 'История тренировок'
-                    : 'Мои достижения'}
+                  Мой прогресс
                 </h2>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
                   {activeTab === 'history'
@@ -105,8 +114,8 @@ export function HistorySheet({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Закрыть историю"
-                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                aria-label="Закрыть мой прогресс"
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" strokeWidth={2.2} />
               </button>
@@ -162,8 +171,8 @@ export function HistorySheet({
             {activeTab === 'achievements' ? (
               <AchievementsGrid achievements={achievements} mode={mode} />
             ) : (
-              <>
-                <div className="grid grid-cols-2 gap-3 mb-3 shrink-0">
+              <div className="overflow-y-auto flex-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="grid grid-cols-2 gap-3 mb-3">
                   <div className="bg-[#F8FAFC] dark:bg-slate-800/80 rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-700/75">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                       <Flame
@@ -208,7 +217,7 @@ export function HistorySheet({
                 />
 
                 {records.length === 0 ? (
-                  <div className="py-7 px-4 text-center rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-dashed border-slate-200 dark:border-slate-700 mb-5">
+                  <div className="py-7 px-4 text-center rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-dashed border-slate-200 dark:border-slate-700">
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-1">
                       Здесь появится ваша история
                     </p>
@@ -218,7 +227,7 @@ export function HistorySheet({
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-y-auto space-y-4 mb-5 pr-0.5 flex-1">
+                  <div className="space-y-4">
                     {weeklyGroups.map((group) => (
                       <section
                         key={group.weekKey}
@@ -299,26 +308,8 @@ export function HistorySheet({
                     ))}
                   </div>
                 )}
-              </>
+              </div>
             )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full h-12 rounded-2xl text-sm font-bold text-white transition-transform active:scale-[0.98] shrink-0"
-              style={{
-                backgroundColor:
-                  mode === 'sos'
-                    ? '#EA580C'
-                    : mode === 'stretch'
-                      ? '#059669'
-                      : '#2563EB',
-              }}
-            >
-              {records.length === 0 && activeTab === 'history'
-                ? 'Выбрать зону на карте'
-                : 'Закрыть'}
-            </button>
           </motion.div>
         </div>
       )}

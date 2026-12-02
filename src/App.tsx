@@ -690,8 +690,7 @@ export default function App() {
                 avatarLevel={currentAvatarLevelInfo.level}
                 avatarProgressPercent={currentAvatarLevelInfo.progressPercent}
                 onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
-                onOpenHistory={() => openHistorySheet('history')}
-                onOpenAchievements={() => openHistorySheet('achievements')}
+                onOpenProgress={() => openHistorySheet('history')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
               />
 
@@ -812,8 +811,7 @@ export default function App() {
                 avatarLevel={currentAvatarLevelInfo.level}
                 avatarProgressPercent={currentAvatarLevelInfo.progressPercent}
                 onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
-                onOpenHistory={() => openHistorySheet('history')}
-                onOpenAchievements={() => openHistorySheet('achievements')}
+                onOpenProgress={() => openHistorySheet('history')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
               />
               <SafetyWarningScreen onReturnHome={handleReturnHome} />

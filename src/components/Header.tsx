@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Flame, History, Settings, User } from 'lucide-react';
+import { Flame, Settings, User } from 'lucide-react';
 import { MODE_THEMES, WorkoutMode } from '../types/workout';
 import {
   AvatarGender,
@@ -17,8 +17,7 @@ interface HeaderProps {
   avatarLevel: SilhouetteLevelNumber;
   avatarProgressPercent: number;
   onOpenProfile: () => void;
-  onOpenHistory: () => void;
-  onOpenAchievements: () => void;
+  onOpenProgress: () => void;
   onOpenSettings: () => void;
 }
 
@@ -34,8 +33,7 @@ export function Header({
   avatarLevel,
   avatarProgressPercent,
   onOpenProfile,
-  onOpenHistory,
-  onOpenAchievements,
+  onOpenProgress,
   onOpenSettings,
 }: HeaderProps) {
   const theme = MODE_THEMES[mode];
@@ -51,9 +49,10 @@ export function Header({
   const strokeDashoffset =
     RING_CIRCUMFERENCE * (1 - clampedProgress / 100);
   const has3dError = errored3dUrl === avatar3dUrl;
+  const hasActiveStreak = streakDays > 0;
 
   return (
-    <header className="sticky top-0 z-20 h-[54px] sm:h-14 px-3.5 sm:px-4 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 transition-colors">
+    <header className="sticky top-0 z-20 h-[56px] sm:h-[58px] px-3.5 sm:px-4 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 transition-colors">
       <div className="flex items-center min-w-0">
         <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 leading-none">
           Body
@@ -66,35 +65,27 @@ export function Header({
         </span>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
-          onClick={onOpenAchievements}
-          className="inline-flex items-center justify-center gap-1 px-1.5 h-8 sm:h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 active:scale-[0.96] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          aria-label={`Серия дней: ${streakDays}. Открыть достижения`}
-          title={`Серия: ${streakDays} дней · Достижения`}
+          onClick={onOpenProgress}
+          className={`h-10 px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+            hasActiveStreak
+              ? 'bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/35 text-orange-600 dark:text-orange-400 shadow-sm hover:bg-orange-100/75 dark:hover:bg-orange-500/20'
+              : 'bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80'
+          }`}
+          aria-label={`Мой прогресс. Серия дней: ${streakDays}`}
+          title={`Мой прогресс · Серия: ${streakDays}`}
         >
           <Flame
             className={`w-[16px] h-[16px] transition-colors shrink-0 ${
-              streakDays > 0
+              hasActiveStreak
                 ? 'text-orange-500 fill-orange-500'
                 : 'text-slate-400 dark:text-slate-500'
             }`}
-            strokeWidth={2.1}
+            strokeWidth={2.2}
           />
-          <span className="text-[13px] font-bold tabular-nums leading-none text-slate-800 dark:text-slate-100">
-            {streakDays}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenHistory}
-          aria-label="История тренировок"
-          title="История тренировок"
-          className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-[0.97] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-        >
-          <History className="w-[16px] h-[16px]" strokeWidth={2} />
+          <span className="tabular-nums leading-none">{streakDays}</span>
         </button>
 
         <button
@@ -102,9 +93,9 @@ export function Header({
           onClick={onOpenSettings}
           aria-label="Настройки и тема"
           title="Настройки и тема"
-          className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-[0.97] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="w-10 h-10 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-95 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
-          <Settings className="w-[16px] h-[16px]" strokeWidth={2} />
+          <Settings className="w-[17px] h-[17px]" strokeWidth={2} />
         </button>
 
         {/* Unified Smart Profile Circle with Level Progress Ring */}
