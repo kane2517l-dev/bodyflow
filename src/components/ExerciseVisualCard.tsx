@@ -678,7 +678,7 @@ export function ExerciseVisualCard({
 
   return (
     <div
-      className={`relative w-full overflow-hidden bg-[var(--bf-surface)] flex flex-col justify-between p-3.5 ${
+      className={`relative w-full overflow-hidden bg-[var(--bf-surface)] flex flex-col justify-between px-2.5 py-2 ${
         embedded
           ? 'h-full'
           : 'aspect-[4/3] rounded-[22px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_14px_rgba(15,23,42,0.04)]'

@@ -1125,7 +1125,7 @@ export function WorkoutPlayer({
                 muted
                 playsInline
                 onError={() => setMediaStage('image')}
-                className={`w-full h-full object-contain p-2 transition-opacity duration-200 ${
+                className={`w-full h-full object-contain px-2 py-1 transition-opacity duration-200 ${
                   isRestPhase ? 'opacity-85' : 'opacity-100'
                 }`}
               />
@@ -1136,7 +1136,7 @@ export function WorkoutPlayer({
                 alt={displayExercise.name}
                 referrerPolicy="no-referrer"
                 onError={() => setMediaStage('svg')}
-                className={`w-full h-full object-contain p-2 transition-opacity duration-200 ${
+                className={`w-full h-full object-contain px-2 py-1 transition-opacity duration-200 ${
                   isRestPhase ? 'opacity-85' : 'opacity-100'
                 }`}
               />
@@ -1171,10 +1171,10 @@ export function WorkoutPlayer({
               </div>
             )}
 
-            {/* Floating Glassmorphic Timer Capsule (Bottom-Left) */}
-            <div className="absolute bottom-3 left-3 z-20 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-white/70 dark:border-slate-700/70 shadow-lg rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
-              {/* Compact SVG Progress Ring */}
-              <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+            {/* Floating Glass Timer Capsule (Bottom-Left) */}
+            <div className="absolute bottom-3 left-3 z-20 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_6px_20px_-4px_rgba(15,23,42,0.08)] pl-2 pr-4 py-1.5 flex items-center gap-2.5">
+              {/* Compact SVG Progress Ring with Centered Pulsing Status Dot */}
+              <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
                 <svg
                   viewBox="0 0 40 40"
                   className="w-full h-full -rotate-90"
@@ -1185,8 +1185,8 @@ export function WorkoutPlayer({
                     cy="20"
                     r={compactRingRadius}
                     fill="none"
-                    stroke="rgba(148, 163, 184, 0.28)"
-                    strokeWidth="3.5"
+                    stroke="#F1F5F9"
+                    strokeWidth="3"
                   />
                   <circle
                     cx="20"
@@ -1194,7 +1194,7 @@ export function WorkoutPlayer({
                     r={compactRingRadius}
                     fill="none"
                     stroke={timerAccentStroke}
-                    strokeWidth="3.5"
+                    strokeWidth="3"
                     strokeLinecap="round"
                     strokeDasharray={compactRingCircumference}
                     strokeDashoffset={compactRingDashOffset}
@@ -1206,31 +1206,24 @@ export function WorkoutPlayer({
                 </svg>
                 <span
                   aria-hidden="true"
-                  className="w-2 h-2 rounded-full transition-colors"
+                  className="absolute w-2 h-2 rounded-full animate-pulse transition-colors"
                   style={{ backgroundColor: timerAccentStroke }}
                 />
               </div>
 
-              {/* Phase Label + Large Countdown */}
-              <div className="flex flex-col leading-none">
+              {/* Phase Micro-Label + Countdown */}
+              <div className="flex flex-col">
                 <span
-                  className={`text-[11px] font-bold tracking-wide mb-0.5 transition-colors ${
-                    isRestPhase
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-orange-600 dark:text-orange-400'
-                  }`}
+                  className="text-[10px] font-bold uppercase tracking-wider leading-none transition-colors"
+                  style={{ color: timerAccentStroke }}
                 >
                   {phaseBadgeLabel}
                 </span>
                 <span
-                  className={`font-bold tabular-nums leading-none tracking-tight transition-colors ${
+                  className={`text-xl font-extrabold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5 transition-colors ${
                     !isRestPhase && isFitness && fitnessRepsText.length > 8
-                      ? 'text-lg'
-                      : 'text-2xl'
-                  } ${
-                    isFinalCountdown
-                      ? 'text-orange-600 dark:text-orange-400'
-                      : 'text-slate-900 dark:text-slate-50'
+                      ? 'text-base'
+                      : ''
                   }`}
                 >
                   {!isRestPhase && isFitness
