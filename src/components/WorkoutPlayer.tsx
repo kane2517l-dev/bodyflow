@@ -19,7 +19,8 @@ import {
 import { GeneratedWorkout } from '../utils/workoutGenerator';
 import {
   playCountdownBeep,
-  playPhaseChangeBeep,
+  playRestStartCue,
+  playWorkStartCue,
   playWorkoutCompleteChime,
   triggerLightHaptic,
   unlockAudio,
@@ -557,7 +558,7 @@ export function WorkoutPlayer({
         return;
       }
 
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playRestStartCue();
       const restDuration = currentExercise?.restSec ?? 15;
       setRestTarget('next-exercise');
       setPhase('rest');
@@ -565,7 +566,7 @@ export function WorkoutPlayer({
       setSecondsLeft(restDuration);
     } else if (phase === 'rest') {
       if (isFitness && restTarget === 'next-set') {
-        if (!isMutedRef.current) playPhaseChangeBeep();
+        if (!isMutedRef.current) playWorkStartCue();
         const fitnessRestDuration =
           currentExercise?.restSec ?? FITNESS_REST_SEC;
         setCurrentSet((prev) => prev + 1);
@@ -582,7 +583,7 @@ export function WorkoutPlayer({
         return;
       }
 
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playWorkStartCue();
       const nextDuration = workout.items[nextIdx].exercise.durationSec;
       setExerciseIndex(nextIdx);
       setCurrentSet(1);
@@ -679,7 +680,7 @@ export function WorkoutPlayer({
     const fitnessRestDuration = currentExercise?.restSec ?? FITNESS_REST_SEC;
 
     if (currentSet < totalSets) {
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playRestStartCue();
       setRestTarget('next-set');
       setPhase('rest');
       setIsPaused(false);
@@ -695,7 +696,7 @@ export function WorkoutPlayer({
       return;
     }
 
-    if (!isMutedRef.current) playPhaseChangeBeep();
+    if (!isMutedRef.current) playRestStartCue();
     setRestTarget('next-exercise');
     setPhase('rest');
     setIsPaused(false);
@@ -721,7 +722,7 @@ export function WorkoutPlayer({
     }
 
     if (phase === 'rest') {
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playWorkStartCue();
       // Return to current exercise work phase
       const duration = currentExercise?.durationSec ?? 45;
       setPhase('work');
@@ -732,14 +733,14 @@ export function WorkoutPlayer({
     }
 
     if (isFitness && currentSet > 1) {
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playWorkStartCue();
       setCurrentSet((prev) => prev - 1);
       setIsPaused(false);
       return;
     }
 
     if (exerciseIndex > 0) {
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playWorkStartCue();
       const prevIdx = exerciseIndex - 1;
       const prevDuration = workout.items[prevIdx].exercise.durationSec;
       setExerciseIndex(prevIdx);
@@ -764,7 +765,7 @@ export function WorkoutPlayer({
 
     if (phase === 'rest') {
       if (isFitness && restTarget === 'next-set') {
-        if (!isMutedRef.current) playPhaseChangeBeep();
+        if (!isMutedRef.current) playWorkStartCue();
         setCurrentSet((prev) => prev + 1);
         setPhase('work');
         setIsPaused(false);
@@ -777,7 +778,7 @@ export function WorkoutPlayer({
         setPhase('completed');
         return;
       }
-      if (!isMutedRef.current) playPhaseChangeBeep();
+      if (!isMutedRef.current) playWorkStartCue();
       const nextDuration = workout.items[nextIdx].exercise.durationSec;
       setExerciseIndex(nextIdx);
       setCurrentSet(1);
@@ -795,7 +796,7 @@ export function WorkoutPlayer({
       return;
     }
 
-    if (!isMutedRef.current) playPhaseChangeBeep();
+    if (!isMutedRef.current) playWorkStartCue();
     const nextIdx = exerciseIndex + 1;
     const nextDuration = workout.items[nextIdx].exercise.durationSec;
     setExerciseIndex(nextIdx);

@@ -118,11 +118,19 @@ export function playCountdownBeep(): void {
   });
 }
 
-/** Soft crystalline bell chime ("мягкий дзинь") on exercise and phase transitions */
-export function playPhaseChangeBeep(): void {
+/** Ascending two-note chime when a work phase begins (energizing "go" cue) */
+export function playWorkStartCue(): void {
   withAudioContext((ctx) => {
-    scheduleBellChime(ctx, 659.25, 0.36, 0, 0.11); // E5
-    scheduleBellChime(ctx, 987.77, 0.54, 0.09, 0.12); // B5
+    scheduleBellChime(ctx, 659.25, 0.3, 0, 0.1); // E5
+    scheduleBellChime(ctx, 880, 0.5, 0.1, 0.12); // A5
+  });
+}
+
+/** Soft descending two-note chime when a rest phase begins (calming "breathe" cue) */
+export function playRestStartCue(): void {
+  withAudioContext((ctx) => {
+    scheduleBellChime(ctx, 783.99, 0.3, 0, 0.1); // G5
+    scheduleBellChime(ctx, 523.25, 0.55, 0.1, 0.12); // C5
   });
 }
 

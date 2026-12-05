@@ -21,6 +21,8 @@
 
 - Timer logic, Cloudinary voiceovers, music ducking, and stats saving are off-limits for visual restyling — only presentation layers changed.
 - Both the video/image card and the fallback silhouette illustration card had padding tightened; type-check/build verified after changes.
+- Sound system: distinct phase-transition chimes — ascending two-note chime when work starts (end of rest, next exercise, «Назад», «Пропустить»), soft descending chime when rest begins (end of work interval, end of set in fitness mode). Pre-existing sounds kept unchanged: short tick on last 3 seconds, celebratory chord at workout end. All cues respect the sound toggle / mute mode; voice prompts, music, and timer logic untouched.
+- Sound call sites are centralized in a sound utility with a phase-change function; type-check and build verified after wiring transitions.
 
 ## Open questions & assumptions
 
