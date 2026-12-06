@@ -1,0 +1,201 @@
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, ShieldCheck, Wind } from 'lucide-react';
+import {
+  BREATH_PRESETS,
+  BreathPresetId,
+  buildBreathStages,
+  formatBreathTime,
+  getSessionTotalSec,
+  getStageTotalSec,
+} from '../utils/breathwork';
+
+interface BreathSetupScreenProps {
+  presetId: BreathPresetId;
+  isSoundEnabled: boolean;
+  isVibrationEnabled: boolean;
+  onChangePreset: (id: BreathPresetId) => void;
+  onChangeSound: (enabled: boolean) => void;
+  onChangeVibration: (enabled: boolean) => void;
+  onStart: () => void;
+}
+
+function ToggleRow({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full flex items-center justify-between gap-3 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-3 text-left active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+    >
+      <span className="min-w-0">
+        <span className="block text-[13.5px] font-bold text-slate-900 leading-snug">
+          {label}
+        </span>
+        <span className="block text-[11.5px] font-medium text-slate-400 leading-snug mt-0.5">
+          {description}
+        </span>
+      </span>
+      <span
+        className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${
+          checked ? 'bg-orange-500' : 'bg-slate-200'
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
+            checked ? 'left-[22px]' : 'left-0.5'
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
+
+export function BreathSetupScreen({
+  presetId,
+  isSoundEnabled,
+  isVibrationEnabled,
+  onChangePreset,
+  onChangeSound,
+  onChangeVibration,
+  onStart,
+}: BreathSetupScreenProps) {
+  const [isPlanExpanded, setIsPlanExpanded] = useState(false);
+  const stages = buildBreathStages(presetId);
+  const totalSec = getSessionTotalSec(stages);
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/70 px-4 pt-5 pb-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center shrink-0">
+            <Wind className="w-5 h-5 text-orange-500" strokeWidth={2.2} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              Дыхательный коктейль
+            </h1>
+            <p className="text-[12.5px] font-medium text-slate-500 leading-snug mt-0.5">
+              Перезагрузка нервной системы, энергия и ясность ума
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col gap-3 px-4 pt-4 pb-6">
+        <section aria-label="Формат времени">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Формат времени
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {BREATH_PRESETS.map((preset) => {
+              const isActive = preset.id === presetId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onChangePreset(preset.id)}
+                  className={`min-h-[44px] px-3 rounded-full border text-[13px] font-bold transition-all active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                    isActive
+                      ? 'bg-orange-500 border-orange-500 text-white shadow-[0_4px_14px_rgba(249,115,22,0.28)]'
+                      : 'bg-white border-slate-200/80 text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-label="Настройки практики" className="flex flex-col gap-2">
+          <ToggleRow
+            label="Звуковые подсказки"
+            description="Поющая чаша и ритм"
+            checked={isSoundEnabled}
+            onChange={onChangeSound}
+          />
+          <ToggleRow
+            label="Виброотклик"
+            description="Лёгкая вибрация при смене фаз"
+            checked={isVibrationEnabled}
+            onChange={onChangeVibration}
+          />
+        </section>
+
+        <section className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setIsPlanExpanded((prev) => !prev)}
+            aria-expanded={isPlanExpanded}
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400"
+          >
+            <span className="min-w-0">
+              <span className="block text-[13.5px] font-bold text-slate-900">
+                План практики · {formatBreathTime(totalSec)}
+              </span>
+              <span className="block text-[11.5px] font-medium text-slate-400 mt-0.5">
+                6 этапов · нажмите, чтобы раскрыть
+              </span>
+            </span>
+            {isPlanExpanded ? (
+              <ChevronUp className="w-4.5 h-4.5 w-[18px] h-[18px] text-slate-400 shrink-0" strokeWidth={2.2} />
+            ) : (
+              <ChevronDown className="w-[18px] h-[18px] text-slate-400 shrink-0" strokeWidth={2.2} />
+            )}
+          </button>
+
+          {isPlanExpanded && (
+            <ol className="px-3.5 pb-3.5 flex flex-col divide-y divide-slate-100">
+              {stages.map((stage) => (
+                <li key={stage.kind} className="py-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold text-slate-800 leading-snug">
+                        {stage.number}. {stage.title}
+                      </p>
+                      <p className="text-[11.5px] font-medium text-slate-400 leading-snug mt-0.5">
+                        {stage.planSummary}
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold text-slate-500 tabular-nums shrink-0 mt-0.5">
+                      {formatBreathTime(getStageTotalSec(stage))}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        <div className="flex items-start gap-2.5 bg-amber-50/70 border border-amber-200/70 rounded-2xl px-3.5 py-3">
+          <ShieldCheck className="w-4.5 h-4.5 w-[18px] h-[18px] text-amber-600 shrink-0 mt-0.5" strokeWidth={2.2} />
+          <p className="text-[12px] font-medium text-amber-900 leading-relaxed">
+            <span className="font-bold">Техника и безопасность.</span> Не делайте
+            задержки дыхания на полный желудок, при беременности и гипертонии.
+            При головокружении сразу переходите к спокойному дыханию.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onStart}
+          className="mt-1 w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-600 active:scale-[0.98] text-white text-[16px] font-extrabold shadow-[0_8px_24px_rgba(249,115,22,0.32)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
+        >
+          Начать практику
+        </button>
+      </main>
+    </div>
+  );
+}
