@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
+import { BreathFinishScreen, BreathSummary } from './components/BreathFinishScreen';
+import { BreathPracticeScreen } from './components/BreathPracticeScreen';
+import { BreathSetupScreen } from './components/BreathSetupScreen';
 import { BodyMap } from './components/BodyMap';
 import { DailyTipModal } from './components/DailyMotivation';
 import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
 import { Header } from './components/Header';
 import { HistorySheet, HistorySheetTab } from './components/HistorySheet';
-import { ModeTabs } from './components/ModeTabs';
+import { ModeTabs, AppTab } from './components/ModeTabs';
 import { QuickScenarios } from './components/QuickScenarios';
 import { SafetyCheckModal } from './components/SafetyCheckModal';
 import { SafetyWarningScreen } from './components/SafetyWarningScreen';
@@ -53,6 +56,11 @@ import {
 } from './utils/workoutGenerator';
 import { unlockAudio } from './utils/sound';
 import {
+  BreathPresetId,
+  buildBreathStages,
+} from './utils/breathwork';
+import { unlockBreathAudio } from './utils/breathSound';
+import {
   BG_MUSIC_BASE_VOLUME,
   VOICE_CUES,
   getCurrentMusicTargetVolume,
@@ -96,6 +104,7 @@ import {
 } from './utils/music';
 
 type AppScreen = 'home' | 'preview' | 'player' | 'finish' | 'safety-warning';
+type BreathStep = 'setup' | 'practice' | 'finish';
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
@@ -174,6 +183,13 @@ export default function App() {
   const [favorites, setFavorites] = useState<FavoriteWorkout[]>(() =>
     loadFavoriteWorkouts()
   );
+  const [activeTab, setActiveTab] = useState<AppTab>('sos');
+  const [breathStep, setBreathStep] = useState<BreathStep>('setup');
+  const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
+  const [isBreathSound, setIsBreathSound] = useState(true);
+  const [isBreathVibration, setIsBreathVibration] = useState(true);
+  const [breathKey, setBreathKey] = useState(0);
+  const [breathSummary, setBreathSummary] = useState<BreathSummary | null>(null);
 
   const streakDays = useMemo(
     () => calculateStreakDays(workoutHistory),
@@ -338,12 +354,26 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [screen]);
 
-  const handleModeChange = (nextMode: WorkoutMode) => {
-    setMode(nextMode);
-    setEnergyLevel(getDefaultEnergyLevel(nextMode));
-    if (activeScenario && activeScenario.mode !== nextMode) {
+  const handleModeChange = (nextTab: AppTab) => {
+    if (nextTab === 'breath') {
+      setActiveTab('breath');
+      setBreathStep('setup');
+      return;
+    }
+    setActiveTab(nextTab);
+    setMode(nextTab);
+    setEnergyLevel(getDefaultEnergyLevel(nextTab));
+    if (activeScenario && activeScenario.mode !== nextTab) {
       setActiveScenario(null);
     }
+  };
+
+  const breathStages = useMemo(() => buildBreathStages(breathPresetId), [breathPresetId]);
+
+  const handleStartBreath = () => {
+    unlockBreathAudio();
+    setBreathKey((prev) => prev + 1);
+    setBreathStep('practice');
   };
 
   const handleSelectZone = (zone: BodyZone) => {
@@ -696,8 +726,50 @@ export default function App() {
 
               <main className="flex-1 flex flex-col gap-2.5 sm:gap-3.5 pt-2.5 sm:pt-3 pb-8 sm:pb-6">
                 <div className="px-4">
-                  <ModeTabs mode={mode} onChange={handleModeChange} />
+                  <ModeTabs mode={activeTab} onChange={handleModeChange} />
                 </div>
+
+                {activeTab === 'breath' ? (
+                  <div className="flex-1 flex flex-col">
+                    {breathStep === 'setup' && (
+                      <BreathSetupScreen
+                        presetId={breathPresetId}
+                        isSoundEnabled={isBreathSound}
+                        isVibrationEnabled={isBreathVibration}
+                        onChangePreset={setBreathPresetId}
+                        onChangeSound={setIsBreathSound}
+                        onChangeVibration={setIsBreathVibration}
+                        onStart={handleStartBreath}
+                      />
+                    )}
+                    {breathStep === 'practice' && (
+                      <BreathPracticeScreen
+                        key={breathKey}
+                        presetId={breathPresetId}
+                        stages={breathStages}
+                        isSoundEnabled={isBreathSound}
+                        isVibrationEnabled={isBreathVibration}
+                        onComplete={(summary) => {
+                          setBreathSummary(summary);
+                          setBreathStep('finish');
+                        }}
+                        onExit={() => setBreathStep('setup')}
+                      />
+                    )}
+                    {breathStep === 'finish' && breathSummary && (
+                      <BreathFinishScreen
+                        summary={breathSummary}
+                        onRepeat={handleStartBreath}
+                        onGoHome={() => {
+                          setActiveTab('sos');
+                          setMode('sos');
+                          setBreathStep('setup');
+                        }}
+                      />
+                    )}
+                  </div>
+                ) : (
+                <>
 
                 <div className="px-4">
                   <BodyMap
@@ -725,6 +797,8 @@ export default function App() {
                   onOpenFavorite={handleOpenFavorite}
                   onDeleteFavorite={handleDeleteFavorite}
                 />
+                </>
+                )}
               </main>
 
               <button

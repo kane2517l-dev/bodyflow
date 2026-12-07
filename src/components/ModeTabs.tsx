@@ -1,13 +1,15 @@
-import { Activity, Dumbbell, Sparkles } from 'lucide-react';
+import { Activity, Dumbbell, Sparkles, Wind } from 'lucide-react';
 import { motion } from 'motion/react';
 import { MODE_THEMES, WorkoutMode } from '../types/workout';
 
+export type AppTab = WorkoutMode | 'breath';
+
 interface ModeTabsProps {
-  mode: WorkoutMode;
-  onChange: (mode: WorkoutMode) => void;
+  mode: AppTab;
+  onChange: (mode: AppTab) => void;
 }
 
-const MODE_ORDER: WorkoutMode[] = ['sos', 'stretch', 'fitness'];
+const MODE_ORDER: AppTab[] = ['sos', 'stretch', 'fitness', 'breath'];
 
 export function ModeTabs({ mode, onChange }: ModeTabsProps) {
   return (
@@ -17,7 +19,8 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
       className="w-full bg-slate-200/75 dark:bg-slate-800/90 p-0.5 sm:p-1 rounded-2xl flex items-center gap-1 overflow-hidden transition-colors"
     >
       {MODE_ORDER.map((modeId) => {
-        const item = MODE_THEMES[modeId];
+        const item = MODE_THEMES[modeId as WorkoutMode];
+        const isBreath = modeId === 'breath';
         const isActive = mode === modeId;
         const activeTextVar =
           modeId === 'sos'
@@ -25,7 +28,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
             : modeId === 'stretch'
               ? 'var(--bf-stretch-text)'
               : 'var(--bf-fitness-text)';
-        const tabLabel = modeId === 'sos' ? 'Зажим (SOS)' : item.label;
+        const tabLabel = modeId === 'sos' ? 'Зажим (SOS)' : isBreath ? 'Дыхание' : item.label;
 
         return (
           <button
@@ -70,9 +73,16 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
                   strokeWidth={2.2}
                 />
               )}
+              {isBreath && (
+                <Wind
+                  className="w-3.5 h-3.5 shrink-0 transition-colors"
+                  style={{ color: isActive ? '#F97316' : 'currentColor' }}
+                  strokeWidth={2.2}
+                />
+              )}
               <span
                 style={{
-                  color: isActive ? activeTextVar : undefined,
+                  color: isActive && !isBreath ? activeTextVar : undefined,
                 }}
               >
                 {tabLabel}
