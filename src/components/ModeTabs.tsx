@@ -1,5 +1,4 @@
 import { Activity, Dumbbell, Sparkles, Wind } from 'lucide-react';
-import { motion } from 'motion/react';
 import { MODE_THEMES, WorkoutMode } from '../types/workout';
 
 export type AppTab = WorkoutMode | 'breath';
@@ -11,24 +10,27 @@ interface ModeTabsProps {
 
 const MODE_ORDER: AppTab[] = ['sos', 'stretch', 'fitness', 'breath'];
 
+const TAB_META: Record<
+  AppTab,
+  { label: string; Icon: typeof Activity }
+> = {
+  sos: { label: 'Зажим (SOS)', Icon: Activity },
+  stretch: { label: 'Растяжка', Icon: Sparkles },
+  fitness: { label: 'Фитнес', Icon: Dumbbell },
+  breath: { label: 'Дыхание', Icon: Wind },
+};
+
 export function ModeTabs({ mode, onChange }: ModeTabsProps) {
   return (
     <div
       role="tablist"
       aria-label="Режим тренировки"
-      className="w-full bg-slate-200/75 dark:bg-slate-800/90 p-0.5 sm:p-1 rounded-2xl flex items-center gap-1 overflow-hidden transition-colors"
+      className="grid grid-cols-4 gap-1 p-1.5 rounded-2xl bg-slate-100/90 border border-slate-200/60"
     >
       {MODE_ORDER.map((modeId) => {
+        const { label, Icon } = TAB_META[modeId];
         const isBreath = modeId === 'breath';
-        const item = isBreath ? undefined : MODE_THEMES[modeId as WorkoutMode];
         const isActive = mode === modeId;
-        const activeTextVar =
-          modeId === 'sos'
-            ? 'var(--bf-sos-text)'
-            : modeId === 'stretch'
-              ? 'var(--bf-stretch-text)'
-              : 'var(--bf-fitness-text)';
-        const tabLabel = modeId === 'sos' ? 'Зажим (SOS)' : isBreath ? 'Дыхание' : item?.label ?? '';
 
         return (
           <button
@@ -37,57 +39,17 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(modeId)}
-            className={`relative flex-1 min-w-0 min-h-[34px] sm:min-h-[40px] px-1.5 sm:px-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900 ${isBreath ? 'focus-visible:ring-orange-400' : item?.ringClass ?? ''} ${
+            className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold leading-tight text-center transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
               isActive
-                ? 'text-slate-900 dark:text-slate-50'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            {isActive && (
-              <motion.span
-                layoutId="activeModeTab"
-                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                className="absolute inset-0 bg-white dark:bg-slate-900 rounded-xl shadow-[0_1px_4px_rgba(15,23,42,0.08)] dark:shadow-[0_1px_6px_rgba(0,0,0,0.35)] border border-transparent dark:border-slate-700/70"
-              />
-            )}
-
-            <span className="relative z-10 flex items-center justify-center gap-1 sm:gap-1.5 min-w-0">
-              {modeId === 'sos' && item && (
-                <Activity
-                  className="w-3.5 h-3.5 shrink-0 transition-colors"
-                  style={{ color: isActive ? item.hex : 'currentColor' }}
-                  strokeWidth={2.4}
-                />
-              )}
-              {modeId === 'stretch' && item && (
-                <Sparkles
-                  className="w-3.5 h-3.5 shrink-0 transition-colors"
-                  style={{ color: isActive ? item.hex : 'currentColor' }}
-                  strokeWidth={2.2}
-                />
-              )}
-              {modeId === 'fitness' && item && (
-                <Dumbbell
-                  className="w-3.5 h-3.5 shrink-0 transition-colors"
-                  style={{ color: isActive ? item.hex : 'currentColor' }}
-                  strokeWidth={2.2}
-                />
-              )}
-              {isBreath && (
-                <Wind
-                  className="w-3.5 h-3.5 shrink-0 transition-colors"
-                  style={{ color: isActive ? '#F97316' : 'currentColor' }}
-                  strokeWidth={2.2}
-                />
-              )}
-              <span
-                style={{
-                  color: isActive && !isBreath ? activeTextVar : undefined,
-                }}
-              >
-                {tabLabel}
-              </span>
-            </span>
+            <Icon
+              className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#F97316]' : ''}`}
+              strokeWidth={2.2}
+            />
+            <span className="w-full truncate px-0.5">{label}</span>
           </button>
         );
       })}

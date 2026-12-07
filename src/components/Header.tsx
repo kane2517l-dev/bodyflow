@@ -52,7 +52,7 @@ export function Header({
   const hasActiveStreak = streakDays > 0;
 
   return (
-    <header className="sticky top-0 z-20 h-[56px] sm:h-[58px] px-3.5 sm:px-4 bg-[#F8FAFC]/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 transition-colors">
+    <header className="sticky top-0 z-30 h-[56px] sm:h-[58px] px-3.5 sm:px-4 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 transition-colors">
       <div className="flex items-center min-w-0">
         <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 leading-none">
           Body
@@ -69,7 +69,7 @@ export function Header({
         <button
           type="button"
           onClick={onOpenProgress}
-          className={`h-10 px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+          className={`h-9 px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
             hasActiveStreak
               ? 'bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/35 text-orange-600 dark:text-orange-400 shadow-sm hover:bg-orange-100/75 dark:hover:bg-orange-500/20'
               : 'bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80'
@@ -98,7 +98,7 @@ export function Header({
               ? `${userName.trim()} · Уровень ${avatarLevel}`
               : `Мой профиль · Уровень ${avatarLevel}`
           }
-          className="relative w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
+          className="relative w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
         >
           {/* Thin SVG Progress Ring */}
           <svg
@@ -156,7 +156,7 @@ export function Header({
           </span>
 
           {/* Bottom Level Mini-Badge */}
-          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-sm whitespace-nowrap leading-none tabular-nums">
+          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#F97316] text-white shadow-sm whitespace-nowrap leading-none tabular-nums">
             Ур. {avatarLevel}
           </span>
         </button>
@@ -166,7 +166,7 @@ export function Header({
           onClick={onOpenSettings}
           aria-label="Настройки и тема"
           title="Настройки и тема"
-          className="w-10 h-10 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 active:scale-95 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 transition-transform active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
           <Settings className="w-[17px] h-[17px]" strokeWidth={2} />
         </button>
