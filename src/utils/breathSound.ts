@@ -131,3 +131,15 @@ export function playBreathPhaseBell(kind: BreathPhaseKind): void {
 export function playHoldPulse(): void {
   tone({ freq: 880, durationSec: 0.14, volume: 0.045, attackSec: 0.008 });
 }
+
+/** Hard-stop all scheduled oscillators and silence the audio context */
+export function closeBreathAudio(): void {
+  if (!ctx) return;
+  try {
+    void ctx.close().catch(() => {});
+  } catch {
+    // Already closed
+  } finally {
+    ctx = null;
+  }
+}

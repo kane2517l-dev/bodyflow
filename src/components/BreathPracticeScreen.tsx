@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import {
   BreathFlatPhase,
   BreathPresetId,
@@ -12,6 +12,7 @@ import {
   isHoldPhase,
 } from '../utils/breathwork';
 import {
+  closeBreathAudio,
   playBhastrikaBreath,
   playBreathBowl,
   playBreathPhaseBell,
@@ -82,6 +83,7 @@ export function BreathPracticeScreen({
   const [isPaused, setIsPaused] = useState(false);
 
   const completedRef = useRef(false);
+  const isClosedRef = useRef(false);
   const soundRef = useRef(isSoundEnabled);
   soundRef.current = isSoundEnabled;
   const vibrationRef = useRef(isVibrationEnabled);
@@ -122,7 +124,7 @@ export function BreathPracticeScreen({
 
   const advance = useCallback(() => {
     const currentEntry = flatPhases[flatIndex];
-    if (!currentEntry) return;
+    if (!currentEntry || isClosedRef.current) return;
 
     // Record hold stats for the phase just finished
     if (isHoldPhase(currentEntry.phase.kind)) {
@@ -275,6 +277,19 @@ export function BreathPracticeScreen({
     advance();
   };
 
+  // Close practice: stop timers, oscillators and Wake Lock, reset to setup
+  const handleClose = () => {
+    isClosedRef.current = true;
+    setIsPaused(true);
+    if (wakeLockRef.current) {
+      const lock = wakeLockRef.current;
+      wakeLockRef.current = null;
+      lock.release().catch(() => {});
+    }
+    closeBreathAudio();
+    onExit();
+  };
+
   const handleGoBackStage = () => {
     // Rewind to the start of the current stage (or previous stage)
     let target = 0;
@@ -346,9 +361,19 @@ export function BreathPracticeScreen({
           <span className="text-[12px] font-bold text-slate-500 tabular-nums">
             Этап {stageNumber}/6 • Круг {current.cycleRound} из {current.cycleRounds}
           </span>
-          <span className="text-[12px] font-bold text-slate-900 tabular-nums">
-            −{formatBreathTime(sessionLeftSec)}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-bold text-slate-900 tabular-nums">
+              −{formatBreathTime(sessionLeftSec)}
+            </span>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Завершить практику"
+              className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <X className="w-4 h-4" strokeWidth={2.4} />
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
           {stages.map((s, i) => (

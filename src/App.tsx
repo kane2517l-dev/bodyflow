@@ -355,6 +355,10 @@ export default function App() {
   }, [screen]);
 
   const handleModeChange = (nextTab: AppTab) => {
+    // Leaving the breath tab mid-practice resets the session and stops timers/audio
+    if (activeTab === 'breath' && nextTab !== 'breath') {
+      setBreathStep('setup');
+    }
     if (nextTab === 'breath') {
       setActiveTab('breath');
       setBreathStep('setup');
