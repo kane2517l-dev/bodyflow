@@ -60,8 +60,48 @@ export interface BreathStage {
   subtitle: string;
   /** Human-readable plan summary for the setup screen */
   planSummary: string;
+  /** Short essence shown in the plan list */
+  essence: string;
+  /** Step-by-step technique instructions */
+  technique: string;
   cycles: BreathCycleSpec[];
 }
+
+const STAGE_INFO: Record<
+  BreathStageKind,
+  { essence: string; technique: string }
+> = {
+  udjayi: {
+    essence: 'Плавное включение лёгких снизу вверх с мягким шипением в горле.',
+    technique:
+      'Сядьте с прямой спиной. Слегка сожмите голосовую щель, словно шёпотом произносите звук «Х-а-а» с закрытым ртом. Дышите через нос плавно, растягивая вдох от живота к ключицам и длинный контролируемый выдох.',
+  },
+  kapalabhati: {
+    essence: 'Очищение дыхательных путей, разогрев и пробуждение нервной системы.',
+    technique:
+      'Выполняйте резкие, акцентированные выдохи через нос за счёт быстрого сокращения мышц живота внутрь. Вдох происходит пассивно при расслаблении живота. Плечи и грудная клетка остаются неподвижными.',
+  },
+  bhastrika: {
+    essence: 'Пиковый прилив энергии, насыщение кислородом и раскрытие грудной клетки.',
+    technique:
+      'Делайте глубокие, мощные вдохи и выдохи через нос с одинаковым усилием. Можно подключать руки: на активном вдохе поднимайте руки вверх, на резком выдохе прижимайте локти к рёбрам.',
+  },
+  'nadi-shodhana': {
+    essence: 'Выравнивание пульса и баланс нервной системы после активной фазы.',
+    technique:
+      'Большим пальцем правой руки закройте правую ноздрю и плавно вдохните через левую. После короткой паузы закройте левую ноздрю безымянным пальцем и медленно выдохните через правую. Повторите в обратную сторону.',
+  },
+  brahmari: {
+    essence: 'Снятие ментального напряжения и переход в состояние внутренней тишины.',
+    technique:
+      'Прикройте глаза и мягко прижмите козелки ушей. На длинном спокойном выдохе тяните ровный звук «М-м-м», чувствуя вибрацию в области межбровья.',
+  },
+  'antar-mauna': {
+    essence: 'Наблюдение за внутренней тишиной и завершение практики.',
+    technique:
+      'Дышите свободно, ничего не контролируя. Просто наблюдайте за тишиной и ощущениями тела, позволяя дыханию успокаиваться естественно.',
+  },
+};
 
 interface StageTiming {
   ujjayi: { durationSec: number; inhaleSec: number; exhaleSec: number };
@@ -115,6 +155,7 @@ function buildUjjayiStage(number: number, t: StageTiming['ujjayi']): BreathStage
     title: 'Настройка и Уджайи',
     subtitle: 'Полное дыхание «дуетом океана»',
     planSummary: `${t.durationSec} сек · вдох ${t.inhaleSec}с, выдох ${t.exhaleSec}с`,
+    ...STAGE_INFO.udjayi,
     cycles: [
       {
         rounds: Math.max(1, Math.round(t.durationSec / breathCycle)),
@@ -137,6 +178,7 @@ function buildKapalabhatiStage(
     title: 'Капалабхати + задержка',
     subtitle: 'Ритмичные выдохи и Кумбхака с бандхами',
     planSummary: `${t.rounds} круга: ${t.pumpSec}с выдохи → ${t.holdSec}с задержка → ${t.recoverySec}с покой`,
+    ...STAGE_INFO.kapalabhati,
     cycles: [
       {
         rounds: t.rounds,
@@ -174,6 +216,7 @@ function buildBhastrikaStage(
     title: 'Бхастрика + задержка',
     subtitle: '«Кузнечные меха» и Кумбхака',
     planSummary: `${t.rounds} круга: ${t.pumpSec}с интенсивное дыхание → ${t.holdSec}с задержка → ${t.recoverySec}с отдых`,
+    ...STAGE_INFO.bhastrika,
     cycles: [
       {
         rounds: t.rounds,
@@ -205,6 +248,7 @@ function buildNadiStage(number: number, t: StageTiming['nadi']): BreathStage {
     title: 'Нади Шодхана',
     subtitle: 'Попеременное дыхание через ноздри',
     planSummary: `${t.durationSec} сек · ритм ${t.inhaleSec}-${t.holdSec}-${t.exhaleSec}`,
+    ...STAGE_INFO['nadi-shodhana'],
     cycles: [
       {
         rounds: Math.max(1, Math.round(t.durationSec / (halfCycle * 2))),
@@ -261,6 +305,7 @@ function buildBrahmariStage(
     title: 'Брамари',
     subtitle: '«Жужжание пчелы»',
     planSummary: `${t.durationSec} сек · вдох ${t.inhaleSec}с → выдох «М-м-м» ${t.exhaleSec}с`,
+    ...STAGE_INFO.brahmari,
     cycles: [
       {
         rounds: Math.max(1, Math.round(t.durationSec / (t.inhaleSec + t.exhaleSec))),
@@ -285,6 +330,7 @@ function buildSilenceStage(number: number, durationSec: number): BreathStage {
     title: 'Антар Мауна',
     subtitle: 'Наблюдение за внутренней тишиной',
     planSummary: `${durationSec} сек тишины`,
+    ...STAGE_INFO['antar-mauna'],
     cycles: [
       {
         rounds: 1,

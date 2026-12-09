@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, ShieldCheck, Wind } from 'lucide-react';
-import {
+import { ChevronDown, ChevronUp, ShieldCheck, Wind } from 'lucide-react';import {
   BREATH_PRESETS,
   BreathPresetId,
   buildBreathStages,
@@ -71,6 +70,7 @@ export function BreathSetupScreen({
   onStart,
 }: BreathSetupScreenProps) {
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
+  const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const stages = buildBreathStages(presetId);
   const totalSec = getSessionTotalSec(stages);
 
@@ -158,23 +158,51 @@ export function BreathSetupScreen({
 
           {isPlanExpanded && (
             <ol className="px-3.5 pb-3.5 flex flex-col divide-y divide-slate-100">
-              {stages.map((stage) => (
-                <li key={stage.kind} className="py-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-slate-800 leading-snug">
-                        {stage.number}. {stage.title}
-                      </p>
-                      <p className="text-[11.5px] font-medium text-slate-400 leading-snug mt-0.5">
-                        {stage.planSummary}
-                      </p>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 tabular-nums shrink-0 mt-0.5">
-                      {formatBreathTime(getStageTotalSec(stage))}
-                    </span>
-                  </div>
-                </li>
-              ))}
+              {stages.map((stage) => {
+                const isStageOpen = expandedStage === stage.kind;
+                return (
+                  <li key={stage.kind} className="py-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedStage(isStageOpen ? null : stage.kind)
+                      }
+                      aria-expanded={isStageOpen}
+                      className="w-full flex items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded-lg"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-slate-800 leading-snug">
+                          {stage.number}. {stage.title}
+                        </p>
+                        <p className="text-[11.5px] font-medium text-slate-400 leading-snug mt-0.5">
+                          {stage.planSummary}
+                        </p>
+                      </div>
+                      <span className="flex items-center gap-1.5 shrink-0 mt-0.5">
+                        <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                          {formatBreathTime(getStageTotalSec(stage))}
+                        </span>
+                        {isStageOpen ? (
+                          <ChevronUp className="w-4 h-4 text-slate-400" strokeWidth={2.2} />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-400" strokeWidth={2.2} />
+                        )}
+                      </span>
+                    </button>
+
+                    {isStageOpen && (
+                      <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5">
+                        <p className="text-[11.5px] font-semibold text-orange-600 leading-snug">
+                          {stage.essence}
+                        </p>
+                        <p className="text-[12px] font-medium text-slate-600 leading-relaxed mt-1.5">
+                          {stage.technique}
+                        </p>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </section>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { Pause, Play, ChevronDown, ChevronUp, Info, SkipBack, SkipForward, X } from 'lucide-react';
 import {
   BreathFlatPhase,
   BreathPresetId,
@@ -81,6 +81,7 @@ export function BreathPracticeScreen({
   );
   const [elapsedBeforePhase, setElapsedBeforePhase] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isTechniqueOpen, setIsTechniqueOpen] = useState(false);
 
   const completedRef = useRef(false);
   const isClosedRef = useRef(false);
@@ -327,6 +328,13 @@ export function BreathPracticeScreen({
     if (soundRef.current) playBreathBowl(false);
   };
 
+  // Collapse technique hint when moving to another stage
+  const stageKey = current?.stage.kind;
+  const techniqueForStage = stage?.technique;
+  useEffect(() => {
+    setIsTechniqueOpen(false);
+  }, [stageKey]);
+
   if (!current || !phase || !stage) return null;
 
   const phaseColor = isHoldPhase(phase.kind) ? HOLD_ACCENT : PHASE_COLORS[phase.kind] ?? '#F97316';
@@ -391,6 +399,27 @@ export function BreathPracticeScreen({
         <h2 className="text-[15px] font-extrabold text-slate-900 tracking-tight mt-2.5 leading-snug">
           {stage.title}
         </h2>
+
+        {/* Collapsible technique hint for the active stage */}
+        <button
+          type="button"
+          onClick={() => setIsTechniqueOpen((prev) => !prev)}
+          aria-expanded={isTechniqueOpen}
+          className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 hover:text-orange-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded"
+        >
+          <Info className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+          <span>Техника этапа</span>
+          {isTechniqueOpen ? (
+            <ChevronUp className="w-3.5 h-3.5" strokeWidth={2.2} />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.2} />
+          )}
+        </button>
+        {isTechniqueOpen && stage.technique && (
+          <p className="mt-1.5 rounded-xl bg-white border border-slate-200/80 px-3 py-2 text-[12px] font-medium text-slate-600 leading-relaxed shadow-sm">
+            {stage.technique}
+          </p>
+        )}
       </header>
 
       {/* Center: living breath pacer */}
