@@ -562,16 +562,17 @@ export function BreathPracticeScreen({
       </main>
 
       {/* Bottom control bar */}
-      <footer className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/70 dark:border-slate-800 px-3.5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center justify-between gap-2">
+      <footer className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/70 dark:border-slate-800 px-3.5 max-[390px]:px-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-2 max-[390px]:gap-1">
           <button
             type="button"
             onClick={handleGoBackStage}
             aria-label="Назад к этапу"
-            className="h-[50px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            className="h-[50px] px-3 max-[390px]:px-1.5 max-[390px]:flex-1 max-[390px]:min-w-0 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 max-[390px]:shrink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <SkipBack className="w-4 h-4 shrink-0" strokeWidth={2.2} />
-            <span>Назад к этапу</span>
+            <span className="max-[390px]:hidden">Назад к этапу</span>
+            <span className="hidden max-[390px]:inline">Назад</span>
           </button>
 
           <button
@@ -585,7 +586,7 @@ export function BreathPracticeScreen({
                 pausePractice();
               }
             }}
-            className="flex-1 min-w-[110px] h-[50px] px-4 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white shadow-[0_6px_18px_rgba(249,115,22,0.22)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
+            className="flex-1 min-w-[110px] max-[390px]:flex-[1.4_1_0%] max-[390px]:min-w-0 h-[50px] px-4 max-[390px]:px-1 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 max-[390px]:gap-1 max-[390px]:text-[13px] bg-orange-500 hover:bg-orange-600 text-white shadow-[0_6px_18px_rgba(249,115,22,0.22)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
           >
             {isPaused ? (
               <>
@@ -604,9 +605,10 @@ export function BreathPracticeScreen({
             type="button"
             onClick={handleSkipStage}
             aria-label="Пропустить этап"
-            className="h-[50px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            className="h-[50px] px-3 max-[390px]:px-1.5 max-[390px]:flex-1 max-[390px]:min-w-0 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 max-[390px]:shrink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
-            <span>Пропустить</span>
+            <span className="max-[390px]:hidden">Пропустить</span>
+            <span className="hidden max-[390px]:inline">Далее</span>
             <SkipForward className="w-4 h-4 shrink-0" strokeWidth={2.2} />
           </button>
         </div>

@@ -43,7 +43,7 @@ export interface SavedWorkoutRecord {
   mode: WorkoutMode;
   durationMinutes: number;
   exerciseCount: number;
-  feeling: FeelingRating;
+  feeling: FeelingRating | null;
 }
 
 const STORAGE_KEY = 'bodyflow_workout_history_v1';
@@ -70,7 +70,7 @@ export function loadWorkoutHistory(): SavedWorkoutRecord[] {
         typeof item.zoneName === 'string' &&
         typeof item.mode === 'string' &&
         typeof item.durationMinutes === 'number' &&
-        typeof item.feeling === 'string'
+        (item.feeling === null || typeof item.feeling === 'string')
     );
   } catch {
     return [];

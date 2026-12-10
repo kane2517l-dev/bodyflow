@@ -780,7 +780,7 @@ export function WorkoutFinishScreen({
       </div>
 
       {/* Pinned Single Primary CTA: "На главную" */}
-      <div className="sticky bottom-3 z-20 pt-2.5">
+      <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 pt-2.5">
         <button
           type="button"
           onClick={onGoHome}

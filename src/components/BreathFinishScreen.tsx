@@ -24,12 +24,12 @@ function SummaryCard({
   value: string;
 }) {
   return (
-    <div className="flex-1 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-3.5 flex flex-col items-center text-center gap-1">
+    <div className="flex-1 min-w-0 bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 rounded-2xl px-3.5 py-3.5 flex flex-col items-center text-center gap-1">
       <span className="text-orange-500">{icon}</span>
-      <span className="text-lg font-extrabold text-slate-900 tabular-nums leading-none mt-1">
+      <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none mt-1">
         {value}
       </span>
-      <span className="text-[11px] font-semibold text-slate-400 leading-snug">
+      <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-400 leading-snug">
         {label}
       </span>
     </div>
@@ -44,14 +44,14 @@ export function BreathFinishScreen({
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
-        <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center">
+        <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 flex items-center justify-center">
           <CheckCircle2 className="w-8 h-8 text-emerald-500" strokeWidth={2.2} />
         </div>
 
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight leading-tight mt-5">
+        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight mt-5">
           Практика завершена
         </h1>
-        <p className="text-[13.5px] font-medium text-slate-500 leading-relaxed mt-1.5 max-w-[280px]">
+        <p className="text-[13.5px] font-medium text-slate-500 dark:text-slate-400 leading-relaxed mt-1.5 max-w-[280px]">
           «Дыхательный коктейль» пройден. Нервная система перезагружена —
           почувствуйте ясность и спокойствие.
         </p>
@@ -91,7 +91,7 @@ export function BreathFinishScreen({
         <button
           type="button"
           onClick={onGoHome}
-          className="w-full h-[52px] rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[15px] font-bold active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="w-full h-[52px] rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[15px] font-bold active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
           На главный экран
         </button>
