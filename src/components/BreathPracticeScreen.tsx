@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useAnimationControls } from 'motion/react';
 import { Pause, Play, ChevronDown, ChevronUp, Info, SkipBack, SkipForward, X } from 'lucide-react';
 import {
   BreathFlatPhase,
@@ -15,6 +15,7 @@ import {
   closeBreathAudio,
   playBhastrikaBreath,
   playBreathBowl,
+  playFinalBreathBowl,
   playBreathPhaseBell,
   playHoldPulse,
   playKapalabhatiPulse,
@@ -26,6 +27,7 @@ interface BreathPracticeScreenProps {
   stages: BreathStage[];
   isSoundEnabled: boolean;
   isVibrationEnabled: boolean;
+  isExitConfirmationOpen?: boolean;
   onComplete: (summary: {
     totalPracticedSec: number;
     maxHoldSec: number;
@@ -49,6 +51,7 @@ const PHASE_COLORS: Record<string, string> = {
   exhale: '#10B981',
   'hold-in': '#6366F1',
   kapalabhati: '#F97316',
+  bhastrika: '#F97316',
   recovery: '#10B981',
   'nadi-inhale-left': '#F97316',
   'nadi-hold-left': '#6366F1',
@@ -66,6 +69,7 @@ export function BreathPracticeScreen({
   stages,
   isSoundEnabled,
   isVibrationEnabled,
+  isExitConfirmationOpen = false,
   onComplete,
   onExit,
 }: BreathPracticeScreenProps) {
@@ -79,12 +83,18 @@ export function BreathPracticeScreen({
   const [secondsLeftInPhase, setSecondsLeftInPhase] = useState(
     () => flatPhases[0]?.phase.durationSec ?? 0
   );
-  const [elapsedBeforePhase, setElapsedBeforePhase] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isTechniqueOpen, setIsTechniqueOpen] = useState(false);
 
   const completedRef = useRef(false);
   const isClosedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const phaseElapsedMsRef = useRef(0);
+  const sessionElapsedMsRef = useRef(0);
+  const activeSinceRef = useRef<number | null>(null);
+  const phaseTransitionRef = useRef<number | null>(null);
+  const finishedNaturallyRef = useRef(false);
+  const sphereControls = useAnimationControls();
   const soundRef = useRef(isSoundEnabled);
   soundRef.current = isSoundEnabled;
   const vibrationRef = useRef(isVibrationEnabled);
@@ -119,98 +129,161 @@ export function BreathPracticeScreen({
 
   const stageTotalSec = stage ? getStageTotalSec(stage) : 0;
 
-  // Cumulative hold statistics
-  const holdStatsRef = useRef({ max: 0, total: 0, circles: 0 });
+  // Monotonic, active-only time. Pauses and skipped portions do not count.
+  const holdStatsRef = useRef({ max: 0, total: 0 });
   const circlesCompletedRef = useRef(0);
+  const cycleIntactRef = useRef(true);
 
-  const advance = useCallback(() => {
+  const clearTransition = useCallback(() => {
+    if (phaseTransitionRef.current !== null) {
+      window.clearTimeout(phaseTransitionRef.current);
+      phaseTransitionRef.current = null;
+    }
+  }, []);
+
+  const settleTime = useCallback(() => {
+    if (activeSinceRef.current === null || !phase) return;
+    const now = performance.now();
+    const elapsed = Math.max(0, now - activeSinceRef.current);
+    const credited = Math.min(elapsed, Math.max(0, phase.durationSec * 1000 - phaseElapsedMsRef.current));
+    phaseElapsedMsRef.current += credited;
+    sessionElapsedMsRef.current += credited;
+    activeSinceRef.current = now;
+  }, [phase]);
+
+  const recordPhase = useCallback((completed: boolean) => {
+    settleTime();
+    const elapsed = phaseElapsedMsRef.current / 1000;
+    if (phase && isHoldPhase(phase.kind)) {
+      holdStatsRef.current.max = Math.max(holdStatsRef.current.max, elapsed);
+      holdStatsRef.current.total += elapsed;
+    }
+    if (!completed) cycleIntactRef.current = false;
+    if (current && current.phaseIndexInCycle === current.stage.cycles[current.cycleIndex].phases.length - 1) {
+      if (completed && cycleIntactRef.current && current.cycleRound === current.cycleRounds) circlesCompletedRef.current += 1;
+      cycleIntactRef.current = true;
+    }
+    activeSinceRef.current = null;
+    phaseElapsedMsRef.current = 0;
+  }, [settleTime, phase, current]);
+
+  const advance = useCallback((natural = false) => {
     const currentEntry = flatPhases[flatIndex];
-    if (!currentEntry || isClosedRef.current) return;
-
-    // Record hold stats for the phase just finished
-    if (isHoldPhase(currentEntry.phase.kind)) {
-      holdStatsRef.current.max = Math.max(
-        holdStatsRef.current.max,
-        currentEntry.phase.durationSec
-      );
-      holdStatsRef.current.total += currentEntry.phase.durationSec;
-    }
-    const isLastPhaseOfCycle =
-      currentEntry.phaseIndexInCycle ===
-      currentEntry.stage.cycles[currentEntry.cycleIndex].phases.length - 1;
-    if (isLastPhaseOfCycle && currentEntry.cycleRound === currentEntry.cycleRounds) {
-      circlesCompletedRef.current += 1;
-    }
+    if (!currentEntry || isClosedRef.current || completedRef.current) return;
+    clearTransition();
+    recordPhase(natural);
 
     if (flatIndex >= flatPhases.length - 1) {
-      if (!completedRef.current) {
-        completedRef.current = true;
-        if (soundRef.current) playBreathBowl(true);
-        triggerVibrate([40, 60, 90], vibrationRef.current);
-        onComplete({
-          totalPracticedSec: Math.min(sessionTotalSec, completedSessionSec + currentEntry.phase.durationSec),
-          maxHoldSec: holdStatsRef.current.max,
-          totalHoldSec: holdStatsRef.current.total,
-          completedCircles: circlesCompletedRef.current,
-        });
-      }
+      completedRef.current = true;
+      finishedNaturallyRef.current = natural;
+      if (natural && soundRef.current) playFinalBreathBowl();
+      else closeBreathAudio();
+      triggerVibrate([40, 60, 90], vibrationRef.current);
+      onComplete({
+        totalPracticedSec: Math.floor(sessionElapsedMsRef.current / 1000),
+        maxHoldSec: Math.floor(holdStatsRef.current.max),
+        totalHoldSec: Math.floor(holdStatsRef.current.total),
+        completedCircles: circlesCompletedRef.current,
+      });
       return;
     }
 
     const nextEntry = flatPhases[flatIndex + 1];
-    const isStageChange = nextEntry.stageIndex !== currentEntry.stageIndex;
     setFlatIndex(flatIndex + 1);
-    setElapsedBeforePhase(0);
     setSecondsLeftInPhase(nextEntry.phase.durationSec);
-
-    if (soundRef.current) {
-      if (isStageChange) {
-        playBreathBowl(false);
-      } else {
-        playBreathPhaseBell(nextEntry.phase.kind);
-      }
+    if (soundRef.current && !pausedRef.current) {
+      if (nextEntry.stageIndex !== currentEntry.stageIndex) playBreathBowl(false);
+      else playBreathPhaseBell(nextEntry.phase.kind);
     }
     triggerVibrate(18, vibrationRef.current);
-  }, [flatPhases, flatIndex, onComplete, sessionTotalSec, completedSessionSec]);
+  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition]);
 
-  // Main 1-second tick
-  useEffect(() => {
-    if (isPaused || !phase) return;
-    const intervalId = window.setInterval(() => {
-      setSecondsLeftInPhase((prev) => {
-        const next = prev - 1;
-        setElapsedBeforePhase((elapsed) => elapsed + 1);
-        if (next <= 0) {
-          window.setTimeout(() => advance(), 0);
-          return 0;
-        }
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(intervalId);
-  }, [isPaused, phase, advance]);
+  const pausePractice = useCallback(() => {
+    if (pausedRef.current || completedRef.current || isClosedRef.current) return;
+    pausedRef.current = true;
+    settleTime();
+    activeSinceRef.current = null;
+    clearTransition();
+    if (phase) setSecondsLeftInPhase(Math.max(0, Math.ceil(phase.durationSec - phaseElapsedMsRef.current / 1000)));
+    setIsPaused(true);
+    closeBreathAudio();
+  }, [settleTime, clearTransition, phase]);
 
-  // Rhythmic sound cues during active breathing phases
   useEffect(() => {
-    if (isPaused || !phase || !isSoundEnabled) return;
+    const onVisibility = () => { if (document.hidden) pausePractice(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', pausePractice);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', pausePractice);
+    };
+  }, [pausePractice]);
+
+  useEffect(() => {
+    if (isExitConfirmationOpen) pausePractice();
+  }, [isExitConfirmationOpen, pausePractice]);
+
+  useEffect(() => {
+    return () => {
+      clearTransition();
+      if (!finishedNaturallyRef.current) closeBreathAudio();
+    };
+  }, [clearTransition]);
+
+  // Timer callbacks only update the clock; transition is separately cancellable.
+  useEffect(() => {
+    if (isPaused || !phase || isExitConfirmationOpen) return;
+    pausedRef.current = false;
+    activeSinceRef.current = performance.now();
+    const tick = () => {
+      if (pausedRef.current || isClosedRef.current || completedRef.current) return;
+      settleTime();
+      const remaining = Math.max(0, phase.durationSec * 1000 - phaseElapsedMsRef.current);
+      setSecondsLeftInPhase(Math.ceil(remaining / 1000));
+      if (remaining <= 0 && phaseTransitionRef.current === null) {
+        phaseTransitionRef.current = window.setTimeout(() => {
+          phaseTransitionRef.current = null;
+          if (!pausedRef.current && !isClosedRef.current) advance(true);
+        }, 0);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => {
+      window.clearInterval(id);
+      clearTransition();
+      settleTime();
+      activeSinceRef.current = null;
+    };
+  }, [isPaused, isExitConfirmationOpen, phase, flatIndex, settleTime, clearTransition, advance]);
+
+  useEffect(() => {
+    if (isPaused || !phase || !isSoundEnabled || isExitConfirmationOpen) return;
+    if (phase.kind === 'bhastrika') {
+      let inhale = true;
+      const pulse = () => {
+        if (pausedRef.current || isClosedRef.current) return;
+        playBhastrikaBreath(inhale);
+        inhale = !inhale;
+      };
+      pulse();
+      const id = window.setInterval(pulse, 750);
+      return () => window.clearInterval(id);
+    }
     if (phase.kind === 'kapalabhati') {
-      const id = window.setInterval(() => playKapalabhatiPulse(), 1000);
-      return () => window.clearInterval(id);
-    }
-    if (stage?.kind === 'bhastrika' && (phase.kind === 'inhale' || phase.kind === 'exhale')) {
-      // Bhastrika 1.5s cycle: alternate high/low tones
       const id = window.setInterval(() => {
-        playBhastrikaBreath(phase.kind === 'inhale');
-      }, 1500);
-      playBhastrikaBreath(phase.kind === 'inhale');
+        if (!pausedRef.current && !isClosedRef.current) playKapalabhatiPulse();
+      }, 1000);
       return () => window.clearInterval(id);
     }
-  }, [isPaused, phase, stage?.kind, isSoundEnabled]);
+  }, [isPaused, phase, isSoundEnabled, isExitConfirmationOpen]);
 
   // Soft orientation pulse every 10s during holds
   useEffect(() => {
     if (isPaused || !phase || !isHoldPhase(phase.kind) || !isSoundEnabled) return;
-    const id = window.setInterval(() => playHoldPulse(), 10000);
+    const id = window.setInterval(() => {
+      if (!pausedRef.current && !isClosedRef.current) playHoldPulse();
+    }, 10000);
     return () => window.clearInterval(id);
   }, [isPaused, phase, isSoundEnabled]);
 
@@ -275,12 +348,14 @@ export function BreathPracticeScreen({
 
   const handleEarlyReleaseHold = () => {
     if (!phase || !isHoldPhase(phase.kind)) return;
-    advance();
+    advance(false);
   };
 
   // Close practice: stop timers, oscillators and Wake Lock, reset to setup
   const handleClose = () => {
     isClosedRef.current = true;
+    pausedRef.current = true;
+    clearTransition();
     setIsPaused(true);
     if (wakeLockRef.current) {
       const lock = wakeLockRef.current;
@@ -292,20 +367,18 @@ export function BreathPracticeScreen({
   };
 
   const handleGoBackStage = () => {
-    // Rewind to the start of the current stage (or previous stage)
-    let target = 0;
-    for (let i = flatIndex - 1; i >= 0; i--) {
-      if (flatPhases[i].stageIndex !== current?.stageIndex) {
-        target = i;
-        break;
-      }
-    }
+    const currentStart = flatPhases.findIndex(entry => entry.stageIndex === current?.stageIndex);
+    const targetStage = flatIndex === currentStart ? Math.max(0, (current?.stageIndex ?? 0) - 1) : (current?.stageIndex ?? 0);
+    const target = flatPhases.findIndex(entry => entry.stageIndex === targetStage);
     const entry = flatPhases[target];
     if (!entry) return;
+    clearTransition();
+    recordPhase(false);
+    cycleIntactRef.current = true;
+    if (target === flatIndex && !pausedRef.current) activeSinceRef.current = performance.now();
     setFlatIndex(target);
-    setElapsedBeforePhase(0);
     setSecondsLeftInPhase(entry.phase.durationSec);
-    if (soundRef.current) playBreathBowl(false);
+    if (soundRef.current && !pausedRef.current) playBreathBowl(false);
   };
 
   const handleSkipStage = () => {
@@ -318,14 +391,16 @@ export function BreathPracticeScreen({
       }
     }
     if (target === -1) {
-      advance();
+      advance(false);
       return;
     }
     const entry = flatPhases[target];
+    clearTransition();
+    recordPhase(false);
+    cycleIntactRef.current = true;
     setFlatIndex(target);
-    setElapsedBeforePhase(0);
     setSecondsLeftInPhase(entry.phase.durationSec);
-    if (soundRef.current) playBreathBowl(false);
+    if (soundRef.current && !pausedRef.current) playBreathBowl(false);
   };
 
   // Collapse technique hint when moving to another stage
@@ -335,28 +410,33 @@ export function BreathPracticeScreen({
     setIsTechniqueOpen(false);
   }, [stageKey]);
 
+  const animatedSeconds = phase && (isHoldPhase(phase.kind) || phase.kind === 'kapalabhati' || phase.kind === 'bhastrika') ? null : secondsLeftInPhase;
+  useEffect(() => {
+    if (isPaused || isExitConfirmationOpen || !phase) {
+      sphereControls.stop();
+      return;
+    }
+    const elapsed = phase.durationSec - (animatedSeconds ?? phase.durationSec);
+    const t = Math.min(1, elapsed / Math.max(1, phase.durationSec));
+    const expand = phase.kind === 'inhale' || phase.kind.startsWith('nadi-inhale');
+    const shrink = phase.kind === 'exhale' || phase.kind.startsWith('nadi-exhale');
+    const hold = isHoldPhase(phase.kind);
+    const active = phase.kind === 'kapalabhati' || phase.kind === 'bhastrika';
+    void sphereControls.start(active
+      ? { scale: [0.85, 0.95, 0.85], transition: { duration: 1, repeat: Infinity, ease: 'easeInOut' } }
+      : hold
+        ? { scale: [1, 1.015, 1], transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } }
+        : { scale: expand ? 0.62 + 0.38 * t : shrink ? 1 - 0.38 * t : 0.82,
+            transition: { duration: 1, ease: 'easeInOut' } });
+  }, [sphereControls, isPaused, isExitConfirmationOpen, phase, animatedSeconds]);
+
   if (!current || !phase || !stage) return null;
 
   const phaseColor = isHoldPhase(phase.kind) ? HOLD_ACCENT : PHASE_COLORS[phase.kind] ?? '#F97316';
   const stageNumber = stage.number;
   const stageProgress = stageTotalSec > 0 ? (stageElapsedSec + (phase.durationSec - secondsLeftInPhase)) / stageTotalSec : 0;
 
-  // Sphere animation parameters
-  const phaseDuration = Math.max(1, phase.durationSec);
-  const phaseElapsed = phase.durationSec - secondsLeftInPhase;
-  const linearT = Math.min(1, phaseElapsed / phaseDuration);
-  const isExpand = phase.kind === 'inhale' || phase.kind.startsWith('nadi-inhale');
-  const isShrink = phase.kind === 'exhale' || phase.kind.startsWith('nadi-exhale');
   const isHold = isHoldPhase(phase.kind);
-  const isKapalabhati = phase.kind === 'kapalabhati';
-  const isSilence = phase.kind === 'silence';
-  const sphereScale = isExpand
-    ? 0.62 + 0.38 * linearT
-    : isShrink
-      ? 1.0 - 0.38 * linearT
-      : isHold
-        ? 1.0
-        : 0.82;
 
   const nostrilLabel =
     phase.nostril === 'left' ? 'ЛЕВАЯ НОЗДРЯ' : phase.nostril === 'right' ? 'ПРАВАЯ НОЗДРЯ' : null;
@@ -442,20 +522,7 @@ export function BreathPracticeScreen({
                 ? `0 0 44px ${HOLD_ACCENT}45, inset 0 0 30px ${HOLD_ACCENT}30`
                 : `0 0 34px ${phaseColor}22`,
             }}
-            animate={
-              isKapalabhati
-                ? { scale: [0.85, 0.95, 0.85] }
-                : isHold
-                  ? { scale: [1, 1.015, 1] }
-                  : { scale: sphereScale }
-            }
-            transition={
-              isKapalabhati
-                ? { duration: 1, repeat: Infinity, ease: 'easeInOut' }
-                : isHold
-                  ? { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
-                  : { duration: phaseDuration, ease: 'easeInOut' }
-            }
+            animate={sphereControls}
           >
             <div className="flex flex-col items-center text-center px-6">
               <span
@@ -510,8 +577,13 @@ export function BreathPracticeScreen({
           <button
             type="button"
             onClick={() => {
-              unlockBreathAudio();
-              setIsPaused((prev) => !prev);
+              if (isPaused) {
+                if (isSoundEnabled) unlockBreathAudio();
+                pausedRef.current = false;
+                setIsPaused(false);
+              } else {
+                pausePractice();
+              }
             }}
             className="flex-1 min-w-[110px] h-[50px] px-4 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white shadow-[0_6px_18px_rgba(249,115,22,0.22)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
           >

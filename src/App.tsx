@@ -185,6 +185,7 @@ export default function App() {
   );
   const [activeTab, setActiveTab] = useState<AppTab>('sos');
   const [breathStep, setBreathStep] = useState<BreathStep>('setup');
+  const [pendingBreathTab, setPendingBreathTab] = useState<AppTab | null>(null);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
   const [isBreathSound, setIsBreathSound] = useState(true);
   const [isBreathVibration, setIsBreathVibration] = useState(true);
@@ -230,7 +231,8 @@ export default function App() {
     isSettingsOpen ||
     isAvatarEvolutionOpen ||
     isSafetyModalOpen ||
-    isDailyTipOpen;
+    isDailyTipOpen ||
+    pendingBreathTab !== null;
 
   useEffect(() => {
     if (screen !== 'home') {
@@ -336,7 +338,9 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (isSafetyModalOpen) {
+        if (pendingBreathTab !== null) {
+          setPendingBreathTab(null);
+        } else if (isSafetyModalOpen) {
           setIsSafetyModalOpen(false);
         } else {
           setIsSheetOpen(false);
@@ -348,13 +352,22 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSafetyModalOpen]);
+  }, [isSafetyModalOpen, pendingBreathTab]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [screen]);
 
   const handleModeChange = (nextTab: AppTab) => {
+    if (nextTab === 'breath' && nextTab === activeTab) return;
+    if (activeTab === 'breath' && breathStep === 'practice') {
+      setPendingBreathTab(nextTab);
+      return;
+    }
+    applyModeChange(nextTab);
+  };
+
+  const applyModeChange = (nextTab: AppTab) => {
     // Leaving the breath tab mid-practice resets the session and stops timers/audio
     if (activeTab === 'breath' && nextTab !== 'breath') {
       setBreathStep('setup');
@@ -753,6 +766,7 @@ export default function App() {
                         stages={breathStages}
                         isSoundEnabled={isBreathSound}
                         isVibrationEnabled={isBreathVibration}
+                        isExitConfirmationOpen={pendingBreathTab !== null}
                         onComplete={(summary) => {
                           setBreathSummary(summary);
                           setBreathStep('finish');
@@ -913,6 +927,20 @@ export default function App() {
           onBuildWorkout={handleBuildWorkout}
           onClose={() => setIsSheetOpen(false)}
         />
+
+        {pendingBreathTab !== null && (
+          <div role="dialog" aria-modal="true" aria-labelledby="breath-exit-title" className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-slate-900/45 dark:bg-black/70" onClick={() => setPendingBreathTab(null)} />
+            <div className="relative w-full max-w-[340px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-xl text-center">
+              <h2 id="breath-exit-title" className="text-lg font-extrabold text-slate-900 dark:text-slate-100">Завершить текущую дыхательную практику?</h2>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Практика поставлена на паузу.</p>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => setPendingBreathTab(null)} className="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-3 py-3 font-bold">Отмена</button>
+                <button type="button" onClick={() => { const target = pendingBreathTab; setPendingBreathTab(null); applyModeChange(target); }} className="flex-1 rounded-xl bg-orange-500 text-white px-3 py-3 font-bold">Завершить</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* SOS Red-Flags Safety Modal */}
         <SafetyCheckModal

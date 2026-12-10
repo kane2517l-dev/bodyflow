@@ -38,7 +38,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
             type="button"
             role="tab"
             aria-selected={isActive}
-            onClick={() => onChange(modeId)}
+            onClick={() => { if (modeId !== 'breath' || modeId !== mode) onChange(modeId); }}
             className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[11px] font-semibold leading-tight text-center transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
               isActive
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm ring-1 ring-slate-900/5 dark:ring-white/10'
