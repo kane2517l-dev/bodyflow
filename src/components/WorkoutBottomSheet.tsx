@@ -129,14 +129,15 @@ export function WorkoutBottomSheet({
                 onClose();
               }
             }}
-            className="relative z-10 w-full max-w-md bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-700/80 rounded-t-[28px] shadow-[0_-10px_36px_rgba(15,23,42,0.16)] px-5 pt-3 pb-safe"
+            className="relative z-10 w-full max-w-md max-h-[85dvh] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-700/80 rounded-t-[28px] shadow-[0_-10px_36px_rgba(15,23,42,0.16)] px-5 pt-3 pb-safe"
           >
             {/* Drag handle */}
             <div
-              className="w-10 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-4 cursor-grab active:cursor-grabbing"
+              className="w-10 h-1.5 shrink-0 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-4 cursor-grab active:cursor-grabbing"
               aria-hidden="true"
             />
 
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" onPointerDown={(event) => event.stopPropagation()}>
             {/* Header */}
             <div className="flex items-start justify-between gap-3 mb-5">
               <div className="min-w-0">
@@ -331,11 +332,13 @@ export function WorkoutBottomSheet({
               )}
             </AnimatePresence>
 
+            </div>
+
             {/* Primary CTA */}
             <button
               type="button"
               onClick={onBuildWorkout}
-              className="w-full h-[52px] rounded-2xl text-[15px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(15,23,42,0.12)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+              className="w-full h-[52px] shrink-0 rounded-2xl text-[15px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(15,23,42,0.12)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
               style={{
                 backgroundColor: ctaBackground,
               }}

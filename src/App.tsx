@@ -321,7 +321,6 @@ export default function App() {
     const audio = bgAudioRef.current;
     if (!audio) return;
     registerBackgroundMusicElement(audio, BG_MUSIC_BASE_VOLUME);
-    audio.load();
   }, [selectedMusicTrack.url]);
 
   const isCurrentWorkoutFavorite = useMemo(() => {
@@ -576,9 +575,35 @@ export default function App() {
       return next;
     });
 
+    const now = new Date();
+    const nowISO = now.toISOString();
+    const recordId = `${workout.id}-${now.getTime()}-${Math.random().toString(36).slice(2, 9)}`;
+    const record: SavedWorkoutRecord = {
+      id: recordId,
+      dateISO: nowISO,
+      dayKey: getLocalDayKey(now),
+      title: workout.title,
+      zoneId: workout.zoneId,
+      zoneName: workout.zoneName,
+      mode: workout.mode,
+      durationMinutes: workout.durationMinutes,
+      exerciseCount: workout.items.length,
+      feeling: null,
+    };
+    const nextHistory = [record, ...workoutHistory];
+    saveWorkoutHistory(nextHistory);
+    setWorkoutHistory(nextHistory);
+    setFinishedRecordId(recordId);
+
+    const { nextUnlocked, newlyUnlockedIds } = syncUnlockedAchievements(
+      nextHistory, unlockedAchievements, nowISO
+    );
+    if (newlyUnlockedIds.length > 0) {
+      saveStoredUnlockedAchievements(nextUnlocked);
+      setUnlockedAchievements(nextUnlocked);
+    }
+    setNewlyUnlockedAchievementIds(newlyUnlockedIds);
     setShouldSpeakFinish(speakFinish);
-    setFinishedRecordId(null);
-    setNewlyUnlockedAchievementIds([]);
     setScreen('finish');
   };
 
@@ -588,53 +613,12 @@ export default function App() {
   };
 
   const handleSelectFeeling = (feeling: FeelingRating) => {
-    if (!generatedWorkout) return;
-
-    const now = new Date();
-    const nowISO = now.toISOString();
-    const recordId =
-      finishedRecordId ?? `${generatedWorkout.id}-${now.getTime()}`;
-
-    if (!finishedRecordId) {
-      setFinishedRecordId(recordId);
-    }
-
-    const exists = workoutHistory.some((item) => item.id === recordId);
-    const nextHistory: SavedWorkoutRecord[] = exists
-      ? workoutHistory.map((item) =>
-          item.id === recordId ? { ...item, feeling } : item
-        )
-      : [
-          {
-            id: recordId,
-            dateISO: nowISO,
-            dayKey: getLocalDayKey(now),
-            title: generatedWorkout.title,
-            zoneId: generatedWorkout.zoneId,
-            zoneName: generatedWorkout.zoneName,
-            mode: generatedWorkout.mode,
-            durationMinutes: generatedWorkout.durationMinutes,
-            exerciseCount: generatedWorkout.items.length,
-            feeling,
-          },
-          ...workoutHistory,
-        ];
-
+    if (!finishedRecordId) return;
+    const nextHistory = workoutHistory.map((item) =>
+      item.id === finishedRecordId ? { ...item, feeling } : item
+    );
     saveWorkoutHistory(nextHistory);
     setWorkoutHistory(nextHistory);
-
-    const { nextUnlocked, newlyUnlockedIds } = syncUnlockedAchievements(
-      nextHistory,
-      unlockedAchievements,
-      nowISO
-    );
-    if (newlyUnlockedIds.length > 0) {
-      saveStoredUnlockedAchievements(nextUnlocked);
-      setUnlockedAchievements(nextUnlocked);
-      setNewlyUnlockedAchievementIds((prev) =>
-        Array.from(new Set([...prev, ...newlyUnlockedIds]))
-      );
-    }
   };
 
   const handleToggleFavorite = () => {
@@ -722,7 +706,7 @@ export default function App() {
           ref={bgAudioRef}
           src={selectedMusicTrack.url}
           loop
-          preload="auto"
+          preload="none"
           className="hidden"
         />
         <AnimatePresence mode="wait">
@@ -824,7 +808,7 @@ export default function App() {
                 onClick={handleScrollToQuickScenarios}
                 aria-hidden={!showScrollHint || isAnyOverlayOpen}
                 tabIndex={showScrollHint && !isAnyOverlayOpen ? 0 : -1}
-                className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-orange-100 dark:border-orange-500/30 shadow-lg shadow-slate-200/60 dark:shadow-black/40 rounded-full px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-orange-100 dark:border-orange-500/30 shadow-lg shadow-slate-200/60 dark:shadow-black/40 rounded-full px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
                   showScrollHint && !isAnyOverlayOpen
                     ? 'opacity-100 pointer-events-auto'
                     : 'opacity-0 pointer-events-none'
