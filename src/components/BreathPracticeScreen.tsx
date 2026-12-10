@@ -366,18 +366,18 @@ export function BreathPracticeScreen({
       {/* Top: session progress + stage info */}
       <header className="shrink-0 px-4 pt-5 pb-3">
         <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-[12px] font-bold text-slate-500 tabular-nums">
+          <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
             Этап {stageNumber}/6 • Круг {current.cycleRound} из {current.cycleRounds}
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-[12px] font-bold text-slate-900 tabular-nums">
+            <span className="text-[12px] font-bold text-slate-900 dark:text-slate-100 tabular-nums">
               −{formatBreathTime(sessionLeftSec)}
             </span>
             <button
               type="button"
               onClick={handleClose}
               aria-label="Завершить практику"
-              className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             >
               <X className="w-4 h-4" strokeWidth={2.4} />
             </button>
@@ -385,7 +385,7 @@ export function BreathPracticeScreen({
         </div>
         <div className="flex items-center gap-1.5">
           {stages.map((s, i) => (
-            <div key={s.kind} className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div key={s.kind} className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
               <motion.div
                 className="h-full rounded-full"
                 style={{ backgroundColor: i === current.stageIndex ? '#F97316' : '#CBD5E1' }}
@@ -396,7 +396,7 @@ export function BreathPracticeScreen({
             </div>
           ))}
         </div>
-        <h2 className="text-[15px] font-extrabold text-slate-900 tracking-tight mt-2.5 leading-snug">
+        <h2 className="text-[15px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight mt-2.5 leading-snug">
           {stage.title}
         </h2>
 
@@ -416,7 +416,7 @@ export function BreathPracticeScreen({
           )}
         </button>
         {isTechniqueOpen && stage.technique && (
-          <p className="mt-1.5 rounded-xl bg-white border border-slate-200/80 px-3 py-2 text-[12px] font-medium text-slate-600 leading-relaxed shadow-sm">
+          <p className="mt-1.5 rounded-xl bg-white dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 px-3 py-2 text-[12px] font-medium text-slate-600 dark:text-slate-400 leading-relaxed shadow-sm">
             {stage.technique}
           </p>
         )}
@@ -427,7 +427,7 @@ export function BreathPracticeScreen({
         <div className="relative flex items-center justify-center aspect-square w-full max-w-[300px]">
           {/* Outer halo ring */}
           <div
-            className="absolute inset-0 rounded-full border border-slate-100"
+            className="absolute inset-0 rounded-full border border-slate-100 dark:border-slate-700"
             aria-hidden="true"
           />
           {/* Breathing sphere */}
@@ -465,16 +465,16 @@ export function BreathPracticeScreen({
                 {nostrilLabel ?? 'Дыхание'}
               </span>
               <span
-                className="text-6xl font-extrabold tabular-nums text-slate-900 leading-tight mt-1"
+                className="text-6xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-tight mt-1"
                 aria-live="polite"
               >
                 {secondsLeftInPhase}
               </span>
-              <span className="text-[15px] font-extrabold text-slate-800 tracking-tight leading-snug mt-1">
+              <span className="text-[15px] font-extrabold text-slate-800 dark:text-slate-200 tracking-tight leading-snug mt-1">
                 {phase.command}
               </span>
               {phase.hint && (
-                <span className="text-[11.5px] font-medium text-slate-500 leading-snug mt-1.5 max-w-[200px]">
+                <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-300 leading-snug mt-1.5 max-w-[200px]">
                   {phase.hint}
                 </span>
               )}
@@ -487,7 +487,7 @@ export function BreathPracticeScreen({
           <button
             type="button"
             onClick={handleEarlyReleaseHold}
-            className="mt-6 px-5 py-3 rounded-full bg-white border border-slate-200/80 text-[13px] font-bold text-slate-700 shadow-[0_4px_16px_rgba(15,23,42,0.08)] active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            className="mt-6 px-5 py-3 rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[13px] font-bold text-slate-700 dark:text-slate-200 shadow-[0_4px_16px_rgba(15,23,42,0.08)] active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
           >
             Завершить задержку и вдохнуть
           </button>
@@ -495,13 +495,13 @@ export function BreathPracticeScreen({
       </main>
 
       {/* Bottom control bar */}
-      <footer className="shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-3.5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <footer className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/70 dark:border-slate-800 px-3.5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleGoBackStage}
             aria-label="Назад к этапу"
-            className="h-[50px] px-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            className="h-[50px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <SkipBack className="w-4 h-4 shrink-0" strokeWidth={2.2} />
             <span>Назад к этапу</span>
@@ -532,7 +532,7 @@ export function BreathPracticeScreen({
             type="button"
             onClick={handleSkipStage}
             aria-label="Пропустить этап"
-            className="h-[50px] px-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            className="h-[50px] px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 dark:border dark:border-slate-700 text-[12.5px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
             <span>Пропустить</span>
             <SkipForward className="w-4 h-4 shrink-0" strokeWidth={2.2} />
