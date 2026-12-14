@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { playBreathVoiceSequence, stopBreathVoice } from '../utils/breathVoiceAudio';
 import { CheckCircle2, Clock, RefreshCw, Timer, Wind } from 'lucide-react';
 import { formatBreathTime } from '../utils/breathwork';
 
@@ -10,6 +12,7 @@ export interface BreathSummary {
 
 interface BreathFinishScreenProps {
   summary: BreathSummary;
+  isVoiceEnabled: boolean;
   onRepeat: () => void;
   onGoHome: () => void;
 }
@@ -38,9 +41,16 @@ function SummaryCard({
 
 export function BreathFinishScreen({
   summary,
+  isVoiceEnabled,
   onRepeat,
   onGoHome,
 }: BreathFinishScreenProps) {
+  useEffect(() => {
+    if (!isVoiceEnabled) return;
+    const generation = playBreathVoiceSequence(['practice-finish']);
+    return () => stopBreathVoice(generation);
+  }, [isVoiceEnabled]);
+
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">

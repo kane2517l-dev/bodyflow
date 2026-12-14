@@ -1,9 +1,8 @@
 import type { BreathFlatPhase, BreathStageKind } from './breathwork';
 
-const BASE_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/f_auto,q_auto/breath-voice';
+const BASE_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/breath-voice';
 const VOICE_PREFERENCE_KEY = 'bodyflow_breath_voice_enabled';
-const MAX_PRELOADED = 2;
-const STALL_TIMEOUT_MS = 6000;
+const STALL_TIMEOUT_MS = 20000;
 
 export type BreathVoiceClip =
   | 'practice-start' | 'practice-pause' | 'practice-resume' | 'practice-finish'
@@ -54,72 +53,65 @@ export function saveBreathVoiceEnabled(enabled: boolean): void {
   catch { /* Storage may be unavailable. */ }
 }
 
-// One reusable playback element preserves the user's audio gesture on iOS.
-let player: HTMLAudioElement | null = null;
+// A generation invalidates pending callbacks when the session changes.
+let currentAudio: HTMLAudioElement | null = null;
 let generation = 0;
 let timeoutId: ReturnType<typeof setTimeout> | null = null;
-const preloaded = new Map<BreathVoiceClip, HTMLAudioElement>();
+let introActive = false;
+let pendingPhase: BreathVoiceClip | null = null;
 
 function urlFor(clip: BreathVoiceClip): string { return `${BASE_URL}/${clip}.mp3`; }
 
-function getPlayer(): HTMLAudioElement | null {
-  if (typeof Audio === 'undefined') return null;
-  try {
-    if (!player) {
-      player = new Audio();
-      player.preload = 'auto';
-      player.setAttribute('playsinline', '');
-    }
-    return player;
-  } catch { return null; }
-}
-
-/** Warm only the next few clips; keep the cache bounded on mobile. */
-export function preloadBreathVoice(clips: BreathVoiceClip[]): void {
-  if (typeof Audio === 'undefined') return;
-  for (const clip of clips) {
-    if (preloaded.has(clip)) continue;
-    try {
-      while (preloaded.size >= MAX_PRELOADED) {
-        const oldest = preloaded.keys().next().value as BreathVoiceClip;
-        const audio = preloaded.get(oldest)!;
-        audio.pause();
-        audio.removeAttribute('src');
-        preloaded.delete(oldest);
-      }
-      const audio = new Audio();
-      audio.preload = 'auto';
-      audio.src = urlFor(clip);
-      preloaded.set(clip, audio);
-    } catch { /* Network and browser restrictions must not affect practice. */ }
-  }
-}
-
 export function getBreathVoiceGeneration(): number { return generation; }
 
-/** Cancel playback and any queued clips; optional generation protects a newer session. */
+/** Cancel playback, including any queued clips and obsolete phase commands. */
 export function stopBreathVoice(expectedGeneration?: number): void {
   if (expectedGeneration !== undefined && expectedGeneration !== generation) return;
   generation += 1;
+  introActive = false;
+  pendingPhase = null;
   if (timeoutId !== null) clearTimeout(timeoutId);
   timeoutId = null;
-  if (!player) return;
-  player.onended = null;
-  player.onerror = null;
-  player.onplaying = null;
-  try { player.pause(); player.currentTime = 0; } catch { /* Ignore media errors. */ }
+  if (!currentAudio) return;
+  const audio = currentAudio;
+  currentAudio = null;
+  audio.onended = null;
+  audio.onerror = null;
+  audio.onplaying = null;
+  try { audio.pause(); audio.currentTime = 0; } catch { /* The browser may have released the media. */ }
 }
 
-/** Replaces the previous cue; queued intros never block the practice timer. */
-export function playBreathVoiceSequence(clips: BreathVoiceClip[]): number {
+/** Intro sequences take priority over phase changes, but not over pause or stage changes. */
+export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro = false): number {
   stopBreathVoice();
   const token = generation;
-  const audio = getPlayer();
-  if (!audio || clips.length === 0) return token;
-  preloadBreathVoice(clips.slice(1, 3));
+  introActive = protectIntro;
+  if (typeof Audio === 'undefined' || clips.length === 0) {
+    introActive = false;
+    return token;
+  }
 
   const playAt = (index: number) => {
-    if (generation !== token || index >= clips.length) return;
+    if (generation !== token) return;
+    if (index >= clips.length) {
+      introActive = false;
+      const phase = pendingPhase;
+      pendingPhase = null;
+      if (phase) playBreathVoiceSequence([phase]);
+      return;
+    }
+    const url = urlFor(clips[index]);
+    let audio: HTMLAudioElement;
+    try {
+      audio = new Audio(url);
+    } catch (error) {
+      console.warn('[breathVoice]', url, error);
+      playAt(index + 1);
+      return;
+    }
+    currentAudio = audio;
+    audio.preload = 'auto';
+    audio.setAttribute('playsinline', '');
     let settled = false;
     const next = () => {
       if (settled || generation !== token) return;
@@ -130,18 +122,41 @@ export function playBreathVoiceSequence(clips: BreathVoiceClip[]): number {
       audio.onerror = null;
       audio.onplaying = null;
       try { audio.pause(); audio.currentTime = 0; } catch { /* Ignore media errors. */ }
+      if (currentAudio === audio) currentAudio = null;
       playAt(index + 1);
     };
+    audio.onended = next;
+    audio.onerror = (event) => {
+      if (generation !== token || settled) return;
+      console.warn('[breathVoice]', url, audio.error ?? event);
+      next();
+    };
+    audio.onplaying = () => {
+      if (generation === token && timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
+    };
+    timeoutId = setTimeout(() => {
+      if (generation !== token || settled) return;
+      console.warn('[breathVoice]', url, new Error('Audio playback did not start in time'));
+      next();
+    }, STALL_TIMEOUT_MS);
     try {
-      audio.src = urlFor(clips[index]);
-      audio.onended = next;
-      audio.onerror = next;
-      audio.onplaying = () => { if (generation === token && timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; } };
-      timeoutId = setTimeout(next, STALL_TIMEOUT_MS);
       const promise = audio.play();
-      if (promise) void promise.catch(next);
-    } catch { next(); }
+      if (promise) void promise.catch((error: unknown) => {
+        if (generation !== token || settled) return;
+        console.warn('[breathVoice]', url, error);
+        next();
+      });
+    } catch (error) {
+      console.warn('[breathVoice]', url, error);
+      next();
+    }
   };
   playAt(0);
   return token;
+}
+
+/** Retain only the current phase while an introduction is speaking. */
+export function playBreathPhaseVoice(clip: BreathVoiceClip): void {
+  if (introActive) pendingPhase = clip;
+  else playBreathVoiceSequence([clip]);
 }
