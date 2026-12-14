@@ -83,26 +83,36 @@ const STAGE_INFO: Record<
       'Сядьте с прямой спиной. Слегка сожмите голосовую щель, словно шёпотом произносите звук «Х-а-а» с закрытым ртом. Дышите через нос плавно, растягивая вдох от живота к ключицам и длинный контролируемый выдох.',
   },
   kapalabhati: {
+    imageLight: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-2-kapalabhati-light.webp',
+    imageDark: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-2-kapalabhati-dark.jpg',
     essence: 'Очищение дыхательных путей, разогрев и пробуждение нервной системы.',
     technique:
       'Выполняйте резкие, акцентированные выдохи через нос за счёт быстрого сокращения мышц живота внутрь. Вдох происходит пассивно при расслаблении живота. Плечи и грудная клетка остаются неподвижными.',
   },
   bhastrika: {
+    imageLight: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-bhastrika-kumbhaka-light.jpg',
+    imageDark: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-bhastrika-kumbhaka-dark.jpg',
     essence: 'Пиковый прилив энергии, насыщение кислородом и раскрытие грудной клетки.',
     technique:
       'Делайте глубокие, мощные вдохи и выдохи через нос с одинаковым усилием. Можно подключать руки: на активном вдохе поднимайте руки вверх, на резком выдохе прижимайте локти к рёбрам.',
   },
   'nadi-shodhana': {
+    imageLight: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-4-nadi-shodhana-light.jpg',
+    imageDark: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-4-nadi-shodhana-dark.jpg',
     essence: 'Выравнивание пульса и баланс нервной системы после активной фазы.',
     technique:
       'Большим пальцем правой руки закройте правую ноздрю и плавно вдохните через левую. После короткой паузы закройте левую ноздрю безымянным пальцем и медленно выдохните через правую. Повторите в обратную сторону.',
   },
   brahmari: {
+    imageLight: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-5-bhramari-light.jpg',
+    imageDark: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-5-bhramari-dark.jpg',
     essence: 'Снятие ментального напряжения и переход в состояние внутренней тишины.',
     technique:
       'Прикройте глаза и мягко прижмите козелки ушей. На длинном спокойном выдохе тяните ровный звук «М-м-м», чувствуя вибрацию в области межбровья.',
   },
   'antar-mauna': {
+    imageLight: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-6-antar-mauna-light.jpg',
+    imageDark: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-6-antar-mauna-dark.jpg',
     essence: 'Наблюдение за внутренней тишиной и завершение практики.',
     technique:
       'Дышите свободно, ничего не контролируя. Просто наблюдайте за тишиной и ощущениями тела, позволяя дыханию успокаиваться естественно.',
