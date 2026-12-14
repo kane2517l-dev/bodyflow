@@ -1,4 +1,4 @@
-import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathStageVoice, getBreathPhaseVoice } from './utils/breathVoiceAudio';
+import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathStageVoice, getBreathPhaseVoice, playBreathPhaseVoice } from './utils/breathVoiceAudio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
@@ -393,8 +393,9 @@ export default function App() {
   const handleStartBreath = () => {
     unlockBreathAudio();
     if (isBreathVoice && breathStages[0]) {
+      playBreathVoiceSequence(['practice-start', getBreathStageVoice(breathStages[0].kind)], true);
       const first = flattenBreathSession(breathStages)[0];
-      playBreathVoiceSequence(['practice-start', getBreathStageVoice(breathStages[0].kind), ...(first ? [getBreathPhaseVoice(first)] : [])]);
+      if (first) playBreathPhaseVoice(getBreathPhaseVoice(first));
     }
     else stopBreathVoice();
     setBreathKey((prev) => prev + 1);
@@ -773,6 +774,7 @@ export default function App() {
                     {breathStep === 'finish' && breathSummary && (
                       <BreathFinishScreen
                         summary={breathSummary}
+                        isVoiceEnabled={isBreathVoice}
                         onRepeat={handleStartBreath}
                         onGoHome={() => {
                           stopBreathVoice();

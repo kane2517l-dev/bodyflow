@@ -1,4 +1,4 @@
-import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, stopBreathVoice } from '../utils/breathVoiceAudio';
+import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, playBreathPhaseVoice, stopBreathVoice, getBreathVoiceGeneration } from '../utils/breathVoiceAudio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
 import { Pause, Play, ChevronDown, ChevronUp, Info, SkipBack, SkipForward, X } from 'lucide-react';
@@ -179,7 +179,6 @@ export function BreathPracticeScreen({
     if (flatIndex >= flatPhases.length - 1) {
       completedRef.current = true;
       finishedNaturallyRef.current = natural;
-      if (isVoiceEnabled) playBreathVoiceSequence(['practice-finish']);
       if (natural && soundRef.current) playFinalBreathBowl();
       else closeBreathAudio();
       triggerVibrate([40, 60, 90], vibrationRef.current);
@@ -194,9 +193,10 @@ export function BreathPracticeScreen({
 
     const nextEntry = flatPhases[flatIndex + 1];
     if (isVoiceEnabled && !pausedRef.current) {
-      playBreathVoiceSequence(nextEntry.stageIndex !== currentEntry.stageIndex
-        ? [getBreathStageVoice(nextEntry.stage.kind), getBreathPhaseVoice(nextEntry)]
-        : [getBreathPhaseVoice(nextEntry)]);
+      if (nextEntry.stageIndex !== currentEntry.stageIndex) {
+        playBreathVoiceSequence([getBreathStageVoice(nextEntry.stage.kind)], true);
+      }
+      playBreathPhaseVoice(getBreathPhaseVoice(nextEntry));
     }
     setFlatIndex(flatIndex + 1);
     setSecondsLeftInPhase(nextEntry.phase.durationSec);
@@ -233,12 +233,24 @@ export function BreathPracticeScreen({
     if (isExitConfirmationOpen) pausePractice();
   }, [isExitConfirmationOpen, pausePractice]);
 
+  const voiceMountedRef = useRef(false);
   useEffect(() => {
+    voiceMountedRef.current = true;
     return () => {
+      voiceMountedRef.current = false;
+      const voiceGeneration = getBreathVoiceGeneration();
+      // Defer cleanup so StrictMode's development-only remount does not cancel Start.
+      queueMicrotask(() => {
+        if (!voiceMountedRef.current) stopBreathVoice(voiceGeneration);
+      });
       clearTransition();
       if (!finishedNaturallyRef.current) closeBreathAudio();
     };
   }, [clearTransition]);
+
+  useEffect(() => {
+    if (!isVoiceEnabled) stopBreathVoice();
+  }, [isVoiceEnabled]);
 
   // Timer callbacks only update the clock; transition is separately cancellable.
   useEffect(() => {
@@ -387,7 +399,10 @@ export function BreathPracticeScreen({
     recordPhase(false);
     cycleIntactRef.current = true;
     if (target === flatIndex && !pausedRef.current) activeSinceRef.current = performance.now();
-    if (isVoiceEnabled && !pausedRef.current) playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind), getBreathPhaseVoice(entry)]);
+    if (isVoiceEnabled && !pausedRef.current) {
+      playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind)], true);
+      playBreathPhaseVoice(getBreathPhaseVoice(entry));
+    }
     else stopBreathVoice();
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
@@ -411,7 +426,10 @@ export function BreathPracticeScreen({
     clearTransition();
     recordPhase(false);
     cycleIntactRef.current = true;
-    if (isVoiceEnabled && !pausedRef.current) playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind), getBreathPhaseVoice(entry)]);
+    if (isVoiceEnabled && !pausedRef.current) {
+      playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind)], true);
+      playBreathPhaseVoice(getBreathPhaseVoice(entry));
+    }
     else stopBreathVoice();
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
@@ -600,6 +618,7 @@ export function BreathPracticeScreen({
                 setIsPaused(false);
               } else {
                 pausePractice();
+                if (isVoiceEnabled) playBreathVoiceSequence(['practice-pause']);
               }
             }}
             className="flex-1 min-w-[110px] max-[390px]:flex-[1.4_1_0%] max-[390px]:min-w-0 h-[50px] px-4 max-[390px]:px-1 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 max-[390px]:gap-1 max-[390px]:text-[13px] bg-orange-500 hover:bg-orange-600 text-white shadow-[0_6px_18px_rgba(249,115,22,0.22)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
