@@ -222,8 +222,8 @@ export function HistorySheet({
                       Здесь появится ваша история
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-[260px] mx-auto">
-                      Завершите первый комплекс и отметьте ощущения — тренировка
-                      автоматически сохранится здесь.
+                      Завершите первый комплекс — тренировка автоматически
+                      сохранится здесь.
                     </p>
                   </div>
                 ) : (
@@ -247,7 +247,7 @@ export function HistorySheet({
                         <ul className="space-y-2.5">
                           {group.records.map((entry) => {
                             const entryTheme = MODE_THEMES[entry.mode];
-                            const feeling = getFeelingOption(entry.feeling);
+                            const feeling = entry.feeling === null ? null : getFeelingOption(entry.feeling);
                             const modeColor =
                               entry.mode === 'sos'
                                 ? 'var(--bf-sos-text)'
@@ -290,7 +290,7 @@ export function HistorySheet({
                                   </span>
                                 </div>
 
-                                <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/70 flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">
+                                {feeling && <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/70 flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">
                                   <span
                                     role="img"
                                     aria-hidden="true"
@@ -299,7 +299,7 @@ export function HistorySheet({
                                     {feeling.emoji}
                                   </span>
                                   <span>{feeling.label}</span>
-                                </div>
+                                </div>}
                               </li>
                             );
                           })}

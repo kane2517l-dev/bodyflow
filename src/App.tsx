@@ -185,6 +185,7 @@ export default function App() {
   );
   const [activeTab, setActiveTab] = useState<AppTab>('sos');
   const [breathStep, setBreathStep] = useState<BreathStep>('setup');
+  const [pendingBreathTab, setPendingBreathTab] = useState<AppTab | null>(null);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
   const [isBreathSound, setIsBreathSound] = useState(true);
   const [isBreathVibration, setIsBreathVibration] = useState(true);
@@ -230,7 +231,8 @@ export default function App() {
     isSettingsOpen ||
     isAvatarEvolutionOpen ||
     isSafetyModalOpen ||
-    isDailyTipOpen;
+    isDailyTipOpen ||
+    pendingBreathTab !== null;
 
   useEffect(() => {
     if (screen !== 'home') {
@@ -319,7 +321,6 @@ export default function App() {
     const audio = bgAudioRef.current;
     if (!audio) return;
     registerBackgroundMusicElement(audio, BG_MUSIC_BASE_VOLUME);
-    audio.load();
   }, [selectedMusicTrack.url]);
 
   const isCurrentWorkoutFavorite = useMemo(() => {
@@ -336,7 +337,9 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (isSafetyModalOpen) {
+        if (pendingBreathTab !== null) {
+          setPendingBreathTab(null);
+        } else if (isSafetyModalOpen) {
           setIsSafetyModalOpen(false);
         } else {
           setIsSheetOpen(false);
@@ -348,13 +351,22 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSafetyModalOpen]);
+  }, [isSafetyModalOpen, pendingBreathTab]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [screen]);
 
   const handleModeChange = (nextTab: AppTab) => {
+    if (nextTab === 'breath' && nextTab === activeTab) return;
+    if (activeTab === 'breath' && breathStep === 'practice') {
+      setPendingBreathTab(nextTab);
+      return;
+    }
+    applyModeChange(nextTab);
+  };
+
+  const applyModeChange = (nextTab: AppTab) => {
     // Leaving the breath tab mid-practice resets the session and stops timers/audio
     if (activeTab === 'breath' && nextTab !== 'breath') {
       setBreathStep('setup');
@@ -563,9 +575,35 @@ export default function App() {
       return next;
     });
 
+    const now = new Date();
+    const nowISO = now.toISOString();
+    const recordId = `${workout.id}-${now.getTime()}-${Math.random().toString(36).slice(2, 9)}`;
+    const record: SavedWorkoutRecord = {
+      id: recordId,
+      dateISO: nowISO,
+      dayKey: getLocalDayKey(now),
+      title: workout.title,
+      zoneId: workout.zoneId,
+      zoneName: workout.zoneName,
+      mode: workout.mode,
+      durationMinutes: workout.durationMinutes,
+      exerciseCount: workout.items.length,
+      feeling: null,
+    };
+    const nextHistory = [record, ...workoutHistory];
+    saveWorkoutHistory(nextHistory);
+    setWorkoutHistory(nextHistory);
+    setFinishedRecordId(recordId);
+
+    const { nextUnlocked, newlyUnlockedIds } = syncUnlockedAchievements(
+      nextHistory, unlockedAchievements, nowISO
+    );
+    if (newlyUnlockedIds.length > 0) {
+      saveStoredUnlockedAchievements(nextUnlocked);
+      setUnlockedAchievements(nextUnlocked);
+    }
+    setNewlyUnlockedAchievementIds(newlyUnlockedIds);
     setShouldSpeakFinish(speakFinish);
-    setFinishedRecordId(null);
-    setNewlyUnlockedAchievementIds([]);
     setScreen('finish');
   };
 
@@ -575,53 +613,12 @@ export default function App() {
   };
 
   const handleSelectFeeling = (feeling: FeelingRating) => {
-    if (!generatedWorkout) return;
-
-    const now = new Date();
-    const nowISO = now.toISOString();
-    const recordId =
-      finishedRecordId ?? `${generatedWorkout.id}-${now.getTime()}`;
-
-    if (!finishedRecordId) {
-      setFinishedRecordId(recordId);
-    }
-
-    const exists = workoutHistory.some((item) => item.id === recordId);
-    const nextHistory: SavedWorkoutRecord[] = exists
-      ? workoutHistory.map((item) =>
-          item.id === recordId ? { ...item, feeling } : item
-        )
-      : [
-          {
-            id: recordId,
-            dateISO: nowISO,
-            dayKey: getLocalDayKey(now),
-            title: generatedWorkout.title,
-            zoneId: generatedWorkout.zoneId,
-            zoneName: generatedWorkout.zoneName,
-            mode: generatedWorkout.mode,
-            durationMinutes: generatedWorkout.durationMinutes,
-            exerciseCount: generatedWorkout.items.length,
-            feeling,
-          },
-          ...workoutHistory,
-        ];
-
+    if (!finishedRecordId) return;
+    const nextHistory = workoutHistory.map((item) =>
+      item.id === finishedRecordId ? { ...item, feeling } : item
+    );
     saveWorkoutHistory(nextHistory);
     setWorkoutHistory(nextHistory);
-
-    const { nextUnlocked, newlyUnlockedIds } = syncUnlockedAchievements(
-      nextHistory,
-      unlockedAchievements,
-      nowISO
-    );
-    if (newlyUnlockedIds.length > 0) {
-      saveStoredUnlockedAchievements(nextUnlocked);
-      setUnlockedAchievements(nextUnlocked);
-      setNewlyUnlockedAchievementIds((prev) =>
-        Array.from(new Set([...prev, ...newlyUnlockedIds]))
-      );
-    }
   };
 
   const handleToggleFavorite = () => {
@@ -709,7 +706,7 @@ export default function App() {
           ref={bgAudioRef}
           src={selectedMusicTrack.url}
           loop
-          preload="auto"
+          preload="none"
           className="hidden"
         />
         <AnimatePresence mode="wait">
@@ -753,6 +750,7 @@ export default function App() {
                         stages={breathStages}
                         isSoundEnabled={isBreathSound}
                         isVibrationEnabled={isBreathVibration}
+                        isExitConfirmationOpen={pendingBreathTab !== null}
                         onComplete={(summary) => {
                           setBreathSummary(summary);
                           setBreathStep('finish');
@@ -810,7 +808,7 @@ export default function App() {
                 onClick={handleScrollToQuickScenarios}
                 aria-hidden={!showScrollHint || isAnyOverlayOpen}
                 tabIndex={showScrollHint && !isAnyOverlayOpen ? 0 : -1}
-                className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-orange-100 dark:border-orange-500/30 shadow-lg shadow-slate-200/60 dark:shadow-black/40 rounded-full px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-orange-100 dark:border-orange-500/30 shadow-lg shadow-slate-200/60 dark:shadow-black/40 rounded-full px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
                   showScrollHint && !isAnyOverlayOpen
                     ? 'opacity-100 pointer-events-auto'
                     : 'opacity-0 pointer-events-none'
@@ -913,6 +911,20 @@ export default function App() {
           onBuildWorkout={handleBuildWorkout}
           onClose={() => setIsSheetOpen(false)}
         />
+
+        {pendingBreathTab !== null && (
+          <div role="dialog" aria-modal="true" aria-labelledby="breath-exit-title" className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-slate-900/45 dark:bg-black/70" onClick={() => setPendingBreathTab(null)} />
+            <div className="relative w-full max-w-[340px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-xl text-center">
+              <h2 id="breath-exit-title" className="text-lg font-extrabold text-slate-900 dark:text-slate-100">Завершить текущую дыхательную практику?</h2>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Практика поставлена на паузу.</p>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => setPendingBreathTab(null)} className="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-3 py-3 font-bold">Отмена</button>
+                <button type="button" onClick={() => { const target = pendingBreathTab; setPendingBreathTab(null); applyModeChange(target); }} className="flex-1 rounded-xl bg-orange-500 text-white px-3 py-3 font-bold">Завершить</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* SOS Red-Flags Safety Modal */}
         <SafetyCheckModal
