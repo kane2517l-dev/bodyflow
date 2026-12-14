@@ -1,3 +1,4 @@
+import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, stopBreathVoice } from '../utils/breathVoiceAudio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
 import { Pause, Play, ChevronDown, ChevronUp, Info, SkipBack, SkipForward, X } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
 interface BreathPracticeScreenProps {
   presetId: BreathPresetId;
   stages: BreathStage[];
+  isVoiceEnabled: boolean;
   isSoundEnabled: boolean;
   isVibrationEnabled: boolean;
   isExitConfirmationOpen?: boolean;
@@ -67,6 +69,7 @@ const HOLD_ACCENT = '#F97316';
 export function BreathPracticeScreen({
   presetId,
   stages,
+  isVoiceEnabled,
   isSoundEnabled,
   isVibrationEnabled,
   isExitConfirmationOpen = false,
@@ -176,6 +179,7 @@ export function BreathPracticeScreen({
     if (flatIndex >= flatPhases.length - 1) {
       completedRef.current = true;
       finishedNaturallyRef.current = natural;
+      if (isVoiceEnabled) playBreathVoiceSequence(['practice-finish']);
       if (natural && soundRef.current) playFinalBreathBowl();
       else closeBreathAudio();
       triggerVibrate([40, 60, 90], vibrationRef.current);
@@ -189,6 +193,11 @@ export function BreathPracticeScreen({
     }
 
     const nextEntry = flatPhases[flatIndex + 1];
+    if (isVoiceEnabled && !pausedRef.current) {
+      playBreathVoiceSequence(nextEntry.stageIndex !== currentEntry.stageIndex
+        ? [getBreathStageVoice(nextEntry.stage.kind), getBreathPhaseVoice(nextEntry)]
+        : [getBreathPhaseVoice(nextEntry)]);
+    }
     setFlatIndex(flatIndex + 1);
     setSecondsLeftInPhase(nextEntry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) {
@@ -196,7 +205,7 @@ export function BreathPracticeScreen({
       else playBreathPhaseBell(nextEntry.phase.kind);
     }
     triggerVibrate(18, vibrationRef.current);
-  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition]);
+  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled]);
 
   const pausePractice = useCallback(() => {
     if (pausedRef.current || completedRef.current || isClosedRef.current) return;
@@ -207,6 +216,7 @@ export function BreathPracticeScreen({
     if (phase) setSecondsLeftInPhase(Math.max(0, Math.ceil(phase.durationSec - phaseElapsedMsRef.current / 1000)));
     setIsPaused(true);
     closeBreathAudio();
+    stopBreathVoice();
   }, [settleTime, clearTransition, phase]);
 
   useEffect(() => {
@@ -363,6 +373,7 @@ export function BreathPracticeScreen({
       lock.release().catch(() => {});
     }
     closeBreathAudio();
+    stopBreathVoice();
     onExit();
   };
 
@@ -376,6 +387,8 @@ export function BreathPracticeScreen({
     recordPhase(false);
     cycleIntactRef.current = true;
     if (target === flatIndex && !pausedRef.current) activeSinceRef.current = performance.now();
+    if (isVoiceEnabled && !pausedRef.current) playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind), getBreathPhaseVoice(entry)]);
+    else stopBreathVoice();
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) playBreathBowl(false);
@@ -398,6 +411,8 @@ export function BreathPracticeScreen({
     clearTransition();
     recordPhase(false);
     cycleIntactRef.current = true;
+    if (isVoiceEnabled && !pausedRef.current) playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind), getBreathPhaseVoice(entry)]);
+    else stopBreathVoice();
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) playBreathBowl(false);
@@ -580,6 +595,7 @@ export function BreathPracticeScreen({
             onClick={() => {
               if (isPaused) {
                 if (isSoundEnabled) unlockBreathAudio();
+                if (isVoiceEnabled) playBreathVoiceSequence(['practice-resume']);
                 pausedRef.current = false;
                 setIsPaused(false);
               } else {

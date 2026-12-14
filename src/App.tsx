@@ -1,3 +1,4 @@
+import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathStageVoice, getBreathPhaseVoice } from './utils/breathVoiceAudio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
@@ -58,6 +59,7 @@ import { unlockAudio } from './utils/sound';
 import {
   BreathPresetId,
   buildBreathStages,
+  flattenBreathSession,
 } from './utils/breathwork';
 import { unlockBreathAudio } from './utils/breathSound';
 import {
@@ -187,6 +189,7 @@ export default function App() {
   const [breathStep, setBreathStep] = useState<BreathStep>('setup');
   const [pendingBreathTab, setPendingBreathTab] = useState<AppTab | null>(null);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
+  const [isBreathVoice, setIsBreathVoice] = useState(loadBreathVoiceEnabled);
   const [isBreathSound, setIsBreathSound] = useState(true);
   const [isBreathVibration, setIsBreathVibration] = useState(true);
   const [breathKey, setBreathKey] = useState(0);
@@ -369,6 +372,7 @@ export default function App() {
   const applyModeChange = (nextTab: AppTab) => {
     // Leaving the breath tab mid-practice resets the session and stops timers/audio
     if (activeTab === 'breath' && nextTab !== 'breath') {
+      stopBreathVoice();
       setBreathStep('setup');
     }
     if (nextTab === 'breath') {
@@ -388,6 +392,11 @@ export default function App() {
 
   const handleStartBreath = () => {
     unlockBreathAudio();
+    if (isBreathVoice && breathStages[0]) {
+      const first = flattenBreathSession(breathStages)[0];
+      playBreathVoiceSequence(['practice-start', getBreathStageVoice(breathStages[0].kind), ...(first ? [getBreathPhaseVoice(first)] : [])]);
+    }
+    else stopBreathVoice();
     setBreathKey((prev) => prev + 1);
     setBreathStep('practice');
   };
@@ -735,9 +744,11 @@ export default function App() {
                     {breathStep === 'setup' && (
                       <BreathSetupScreen
                         presetId={breathPresetId}
+                        isVoiceEnabled={isBreathVoice}
                         isSoundEnabled={isBreathSound}
                         isVibrationEnabled={isBreathVibration}
                         onChangePreset={setBreathPresetId}
+                        onChangeVoice={(enabled) => { setIsBreathVoice(enabled); saveBreathVoiceEnabled(enabled); if (!enabled) stopBreathVoice(); }}
                         onChangeSound={setIsBreathSound}
                         onChangeVibration={setIsBreathVibration}
                         onStart={handleStartBreath}
@@ -748,6 +759,7 @@ export default function App() {
                         key={breathKey}
                         presetId={breathPresetId}
                         stages={breathStages}
+                        isVoiceEnabled={isBreathVoice}
                         isSoundEnabled={isBreathSound}
                         isVibrationEnabled={isBreathVibration}
                         isExitConfirmationOpen={pendingBreathTab !== null}
@@ -763,6 +775,7 @@ export default function App() {
                         summary={breathSummary}
                         onRepeat={handleStartBreath}
                         onGoHome={() => {
+                          stopBreathVoice();
                           setActiveTab('sos');
                           setMode('sos');
                           setBreathStep('setup');
