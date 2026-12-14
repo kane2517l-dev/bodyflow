@@ -35,19 +35,19 @@ function ToggleRow({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="w-full flex items-center justify-between gap-3 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-3 text-left active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+      className="w-full flex items-center justify-between gap-3 bg-white dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 rounded-2xl px-3.5 py-3 text-left active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
     >
       <span className="min-w-0">
-        <span className="block text-[13.5px] font-bold text-slate-900 leading-snug">
+        <span className="block text-[13.5px] font-bold text-slate-900 dark:text-slate-100 leading-snug">
           {label}
         </span>
-        <span className="block text-[11.5px] font-medium text-slate-400 leading-snug mt-0.5">
+        <span className="block text-[11.5px] font-medium text-slate-400 dark:text-slate-400 leading-snug mt-0.5">
           {description}
         </span>
       </span>
       <span
         className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${
-          checked ? 'bg-orange-500' : 'bg-slate-200'
+          checked ? 'bg-orange-500' : 'bg-slate-200 dark:bg-slate-600'
         }`}
       >
         <span
@@ -76,16 +76,16 @@ export function BreathSetupScreen({
 
   return (
     <div className="flex-1 flex flex-col">
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/70 px-4 pt-5 pb-4">
+      <header className="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 px-4 pt-5 pb-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center shrink-0">
             <Wind className="w-5 h-5 text-orange-500" strokeWidth={2.2} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
               Дыхательный коктейль
             </h1>
-            <p className="text-[12.5px] font-medium text-slate-500 leading-snug mt-0.5">
+            <p className="text-[12.5px] font-medium text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
               Перезагрузка нервной системы, энергия и ясность ума
             </p>
           </div>
@@ -108,8 +108,8 @@ export function BreathSetupScreen({
                   onClick={() => onChangePreset(preset.id)}
                   className={`min-h-[44px] px-3 rounded-full border text-[13px] font-bold transition-all active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
                     isActive
-                      ? 'bg-orange-500 border-orange-500 text-white shadow-[0_4px_14px_rgba(249,115,22,0.28)]'
-                      : 'bg-white border-slate-200/80 text-slate-600 hover:border-slate-300'
+                      ? 'bg-orange-500 dark:bg-[#F97316] border-orange-500 dark:border-[#F97316] text-white shadow-[0_4px_14px_rgba(249,115,22,0.28)]'
+                      : 'bg-white dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-200 hover:border-slate-300 dark:hover:bg-slate-800 dark:hover:border-slate-700'
                   }`}
                 >
                   {preset.label}
@@ -134,7 +134,7 @@ export function BreathSetupScreen({
           />
         </section>
 
-        <section className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
+        <section className="bg-white dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 rounded-2xl overflow-hidden">
           <button
             type="button"
             onClick={() => setIsPlanExpanded((prev) => !prev)}
@@ -142,10 +142,10 @@ export function BreathSetupScreen({
             className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400"
           >
             <span className="min-w-0">
-              <span className="block text-[13.5px] font-bold text-slate-900">
+              <span className="block text-[13.5px] font-bold text-slate-900 dark:text-slate-100">
                 План практики · {formatBreathTime(totalSec)}
               </span>
-              <span className="block text-[11.5px] font-medium text-slate-400 mt-0.5">
+              <span className="block text-[11.5px] font-medium text-slate-400 dark:text-slate-400 mt-0.5">
                 6 этапов · нажмите, чтобы раскрыть
               </span>
             </span>
@@ -157,7 +157,7 @@ export function BreathSetupScreen({
           </button>
 
           {isPlanExpanded && (
-            <ol className="px-3.5 pb-3.5 flex flex-col divide-y divide-slate-100">
+            <ol className="px-3.5 pb-3.5 flex flex-col divide-y divide-slate-100 dark:divide-slate-700/70">
               {stages.map((stage) => {
                 const isStageOpen = expandedStage === stage.kind;
                 return (
@@ -171,15 +171,15 @@ export function BreathSetupScreen({
                       className="w-full flex items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded-lg"
                     >
                       <div className="min-w-0">
-                        <p className="text-[13px] font-bold text-slate-800 leading-snug">
+                        <p className="text-[13px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
                           {stage.number}. {stage.title}
                         </p>
-                        <p className="text-[11.5px] font-medium text-slate-400 leading-snug mt-0.5">
+                        <p className="text-[11.5px] font-medium text-slate-400 dark:text-slate-400 leading-snug mt-0.5">
                           {stage.planSummary}
                         </p>
                       </div>
                       <span className="flex items-center gap-1.5 shrink-0 mt-0.5">
-                        <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
                           {formatBreathTime(getStageTotalSec(stage))}
                         </span>
                         {isStageOpen ? (
@@ -191,11 +191,11 @@ export function BreathSetupScreen({
                     </button>
 
                     {isStageOpen && (
-                      <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5">
-                        <p className="text-[11.5px] font-semibold text-orange-600 leading-snug">
+                      <div className="mt-2 rounded-xl bg-slate-50 dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 px-3 py-2.5">
+                        <p className="text-[11.5px] font-semibold text-orange-600 dark:text-orange-400 leading-snug">
                           {stage.essence}
                         </p>
-                        <p className="text-[12px] font-medium text-slate-600 leading-relaxed mt-1.5">
+                        <p className="text-[12px] font-medium text-slate-600 dark:text-slate-400 leading-relaxed mt-1.5">
                           {stage.technique}
                         </p>
                       </div>
@@ -207,9 +207,9 @@ export function BreathSetupScreen({
           )}
         </section>
 
-        <div className="flex items-start gap-2.5 bg-amber-50/70 border border-amber-200/70 rounded-2xl px-3.5 py-3">
+        <div className="flex items-start gap-2.5 bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/50 rounded-2xl px-3.5 py-3">
           <ShieldCheck className="w-4.5 h-4.5 w-[18px] h-[18px] text-amber-600 shrink-0 mt-0.5" strokeWidth={2.2} />
-          <p className="text-[12px] font-medium text-amber-900 leading-relaxed">
+          <p className="text-[12px] font-medium text-amber-900 dark:text-amber-200 leading-relaxed">
             <span className="font-bold">Техника и безопасность.</span> Не делайте
             задержки дыхания на полный желудок, при беременности и гипертонии.
             При головокружении сразу переходите к спокойному дыханию.

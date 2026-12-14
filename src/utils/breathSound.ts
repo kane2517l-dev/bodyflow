@@ -1,6 +1,20 @@
 import { BreathPhaseKind } from './breathwork';
 
 let ctx: AudioContext | null = null;
+let finalCtx: AudioContext | null = null;
+let finalCloseTimer: number | null = null;
+
+function closeContext(context: AudioContext | null): void {
+  if (!context) return;
+  try { void context.close().catch(() => {}); } catch { /* already closed */ }
+}
+
+function stopFinalBowl(): void {
+  if (finalCloseTimer !== null) window.clearTimeout(finalCloseTimer);
+  finalCloseTimer = null;
+  closeContext(finalCtx);
+  finalCtx = null;
+}
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -18,6 +32,7 @@ function getCtx(): AudioContext | null {
 }
 
 export function unlockBreathAudio(): void {
+  stopFinalBowl();
   const c = getCtx();
   if (c && c.state === 'suspended') {
     void c.resume().catch(() => {});
@@ -118,6 +133,7 @@ export function playBreathPhaseBell(kind: BreathPhaseKind): void {
     exhale: 440, // A4 — falling
     'nadi-exhale-left': 415.3, // G#4
     'nadi-exhale-right': 466.16, // A#4
+    bhastrika: 739.99,
     kapalabhati: 739.99, // F#5 — active
     recovery: 523.25, // C5 — settled
     silence: 392, // G4 — deep calm
@@ -132,14 +148,24 @@ export function playHoldPulse(): void {
   tone({ freq: 880, durationSec: 0.14, volume: 0.045, attackSec: 0.008 });
 }
 
-/** Hard-stop all scheduled oscillators and silence the audio context */
-export function closeBreathAudio(): void {
-  if (!ctx) return;
-  try {
-    void ctx.close().catch(() => {});
-  } catch {
-    // Already closed
-  } finally {
-    ctx = null;
+/** Let the natural completion gong finish, then release its context. */
+export function playFinalBreathBowl(): void {
+  playBreathBowl(true);
+  finalCtx = ctx;
+  ctx = null;
+  if (finalCtx) {
+    finalCloseTimer = window.setTimeout(() => {
+      closeContext(finalCtx);
+      finalCtx = null;
+      finalCloseTimer = null;
+    }, 3100);
   }
+}
+
+/** Hard-stop the active session and any still-playing completion gong. */
+export function closeBreathAudio(): void {
+  stopFinalBowl();
+  const old = ctx;
+  ctx = null;
+  closeContext(old);
 }

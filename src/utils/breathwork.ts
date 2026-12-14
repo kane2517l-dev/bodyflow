@@ -18,6 +18,7 @@ export type BreathPhaseKind =
   | 'exhale'
   | 'hold-in'
   | 'kapalabhati'
+  | 'bhastrika'
   | 'recovery'
   | 'nadi-inhale-left'
   | 'nadi-hold-left'
@@ -222,7 +223,7 @@ function buildBhastrikaStage(
         rounds: t.rounds,
         phases: [
           {
-            kind: 'kapalabhati',
+            kind: 'bhastrika',
             command: 'ИНТЕНСИВНОЕ ДЫХАНИЕ',
             durationSec: t.pumpSec,
             hint: 'Мощные вдохи и выдохи',
