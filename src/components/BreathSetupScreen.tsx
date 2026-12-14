@@ -12,9 +12,11 @@ import {
 
 interface BreathSetupScreenProps {
   presetId: BreathPresetId;
+  isVoiceEnabled: boolean;
   isSoundEnabled: boolean;
   isVibrationEnabled: boolean;
   onChangePreset: (id: BreathPresetId) => void;
+  onChangeVoice: (enabled: boolean) => void;
   onChangeSound: (enabled: boolean) => void;
   onChangeVibration: (enabled: boolean) => void;
   onStart: () => void;
@@ -64,9 +66,11 @@ function ToggleRow({
 
 export function BreathSetupScreen({
   presetId,
+  isVoiceEnabled,
   isSoundEnabled,
   isVibrationEnabled,
   onChangePreset,
+  onChangeVoice,
   onChangeSound,
   onChangeVibration,
   onStart,
@@ -122,6 +126,7 @@ export function BreathSetupScreen({
         </section>
 
         <section aria-label="Настройки практики" className="flex flex-col gap-2">
+          <ToggleRow label="Голосовой гид" description="Голосовые команды во время практики" checked={isVoiceEnabled} onChange={onChangeVoice} />
           <ToggleRow
             label="Звуковые подсказки"
             description="Поющая чаша и ритм"
