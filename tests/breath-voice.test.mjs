@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildBreathStages, flattenBreathSession } from '../src/utils/breathwork.ts';
 import { getBreathPhaseVoice, getBreathStageVoice, playBreathVoiceSequence, playBreathPhaseVoice, stopBreathVoice } from '../src/utils/breathVoiceAudio.ts';
 
-const base = 'https://res.cloudinary.com/esaxqubt/video/upload/breath-voice/';
+const base = 'https://res.cloudinary.com/esaxqubt/video/upload/v1797279871/';
 const phases = flattenBreathSession(buildBreathStages(15));
 
 test('each stage and phase has an appropriate voice clip', () => {
@@ -14,6 +14,32 @@ test('each stage and phase has an appropriate voice clip', () => {
   assert.ok(phases.every(p => typeof getBreathPhaseVoice(p) === 'string'));
   for (const [kind, expected] of [['nadi-inhale-left', 'inhale-left'], ['nadi-exhale-right', 'exhale-right'], ['silence', 'silence'], ['kapalabhati', 'exhale-sharp']]) {
     assert.equal(getBreathPhaseVoice(phases.find(p => p.phase.kind === kind)), expected);
+  }
+});
+
+test('all 24 clips use root-level Cloudinary URLs, including the supplied working URL', () => {
+  const clips = [
+    'practice-start', 'practice-pause', 'practice-resume', 'practice-finish',
+    'stage-1-ujjayi', 'stage-2-kapalabhati-hold', 'stage-3-bhastrika-hold',
+    'stage-4-nadi-shodhana', 'stage-5-bhramari', 'stage-6-antar-mauna',
+    'inhale', 'inhale-deep', 'inhale-smooth', 'inhale-right', 'inhale-left',
+    'exhale', 'exhale-long', 'exhale-sharp', 'exhale-right', 'exhale-left',
+    'hold', 'hold-locks', 'hum', 'silence',
+  ];
+  const urls = [];
+  globalThis.Audio = class {
+    constructor(url) { urls.push(url); this.currentTime = 0; }
+    setAttribute() {} pause() {}
+    play() { return Promise.resolve(); }
+  };
+  try {
+    for (const clip of clips) playBreathVoiceSequence([clip]);
+    assert.equal(urls.length, 24);
+    assert.deepEqual(urls, clips.map(clip => `${base}${clip}.mp3`));
+    assert.equal(urls[2], 'https://res.cloudinary.com/esaxqubt/video/upload/v1797279871/practice-resume.mp3');
+  } finally {
+    stopBreathVoice();
+    delete globalThis.Audio;
   }
 });
 
