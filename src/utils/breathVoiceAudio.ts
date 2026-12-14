@@ -1,6 +1,7 @@
 import type { BreathFlatPhase, BreathStageKind } from './breathwork';
 
-const BASE_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/breath-voice';
+// The supplied Cloudinary delivery URL uses root-level public IDs, not a breath-voice folder.
+const BASE_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/v1797279871';
 const VOICE_PREFERENCE_KEY = 'bodyflow_breath_voice_enabled';
 const STALL_TIMEOUT_MS = 20000;
 
