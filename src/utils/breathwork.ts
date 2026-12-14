@@ -65,14 +65,19 @@ export interface BreathStage {
   essence: string;
   /** Step-by-step technique instructions */
   technique: string;
+  /** Optional theme-specific technique illustrations. */
+  imageLight?: string;
+  imageDark?: string;
   cycles: BreathCycleSpec[];
 }
 
 const STAGE_INFO: Record<
   BreathStageKind,
-  { essence: string; technique: string }
+  Pick<BreathStage, 'essence' | 'technique' | 'imageLight' | 'imageDark'>
 > = {
   udjayi: {
+    imageLight: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-1-ujjayi-light.jpg',
+    imageDark: 'https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_800/breath-stage-1-ujjayi-dark.jpg',
     essence: 'Плавное включение лёгких снизу вверх с мягким шипением в горле.',
     technique:
       'Сядьте с прямой спиной. Слегка сожмите голосовую щель, словно шёпотом произносите звук «Х-а-а» с закрытым ртом. Дышите через нос плавно, растягивая вдох от живота к ключицам и длинный контролируемый выдох.',

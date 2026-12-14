@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, ShieldCheck, Wind } from 'lucide-react';import {
+import { ChevronDown, ChevronUp, ShieldCheck, Wind } from 'lucide-react';
+import { BreathStageIllustration } from './BreathStageIllustration';
+import {
   BREATH_PRESETS,
   BreathPresetId,
   buildBreathStages,
@@ -198,6 +200,7 @@ export function BreathSetupScreen({
                         <p className="text-[12px] font-medium text-slate-600 dark:text-slate-400 leading-relaxed mt-1.5">
                           {stage.technique}
                         </p>
+                        <BreathStageIllustration stage={stage} />
                       </div>
                     )}
                   </li>
