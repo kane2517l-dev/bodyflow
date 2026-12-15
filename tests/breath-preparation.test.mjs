@@ -6,14 +6,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BreathIntroScreen } from '../src/components/BreathIntroScreen.tsx';
 import { BreathPracticeScreen } from '../src/components/BreathPracticeScreen.tsx';
 import { buildBreathStages } from '../src/utils/breathwork.ts';
+import { getBreathPreparationImages } from '../src/utils/breathPreparationImages.ts';
 import { stopBreathVoice } from '../src/utils/breathVoiceAudio.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 test('intro includes themed covers and a responsive skip control', () => {
   const html = renderToStaticMarkup(React.createElement(BreathIntroScreen, { onSkip() {}, onExit() {} }));
-  assert.match(html, /f_auto,q_auto,w_800\/breath-intro-cover-light\.jpg/);
-  assert.match(html, /f_auto,q_auto,w_800\/breath-intro-cover-dark\.jpg/);
+  assert.match(html, /f_auto,q_auto,w_900\/breath-intro-cover-light\.jpg/);
+  assert.match(html, /f_auto,q_auto,w_900\/breath-intro-cover-dark\.jpg/);
   assert.match(html, /dark:hidden/);
   assert.match(html, /dark:block/);
   assert.match(html, /overflow-y-auto/);
@@ -21,17 +22,24 @@ test('intro includes themed covers and a responsive skip control', () => {
 });
 
 test('preparation renders both theme illustrations and quick start for all six stages', () => {
-  for (const stage of buildBreathStages(10)) {
+  const names = ['stage-1-ujjayi', 'stage-2-kapalabhati-hold', 'stage-3-bhastrika-hold', 'stage-4-nadi-shodhana', 'stage-5-bhramari', 'stage-6-antar-mauna'];
+  for (const [index, stage] of buildBreathStages(10).entries()) {
+    const cover = getBreathPreparationImages(stage.kind);
+    assert.equal(cover.light, `https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_900/${names[index]}-light.jpg`);
+    assert.equal(cover.dark, `https://res.cloudinary.com/esaxqubt/image/upload/f_auto,q_auto,w_900/${names[index]}-dark.jpg`);
     const html = renderToStaticMarkup(React.createElement(BreathPracticeScreen, {
       presetId: 10, stages: [stage], isVoiceEnabled: true, isSoundEnabled: false, isVibrationEnabled: false,
       onComplete() {}, onExit() {},
     }));
-    assert.ok(html.includes(stage.imageLight));
-    assert.ok(html.includes(stage.imageDark));
+    assert.ok(html.includes(cover.light));
+    assert.ok(html.includes(cover.dark));
+    assert.ok(!html.includes(stage.imageLight));
+    assert.ok(!html.includes(stage.imageDark));
     assert.match(html, /dark:hidden/);
     assert.match(html, /dark:block/);
-    assert.match(html, /object-contain/);
-    assert.match(html, /loading="lazy"/);
+    assert.match(html, /object-cover/);
+    assert.match(html, /aspect-\[4\/3\]/);
+    assert.match(html, /duration-300/);
     assert.match(html, /Начать сейчас/);
     assert.match(html, /Открыть иллюстрацию/);
   }
@@ -39,6 +47,8 @@ test('preparation renders both theme illustrations and quick start for all six s
 
 test('stage preparation waits for audio, pauses safely, and starts phases only after ended', async () => {
   const audios = [];
+  const preloads = [];
+  globalThis.Image = class { set src(value) { preloads.push(value); } };
   const listeners = new Map();
   globalThis.window = Object.assign(globalThis.window ?? {}, {
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -64,7 +74,8 @@ test('stage preparation waits for audio, pauses safely, and starts phases only a
     })); });
     assert.match(JSON.stringify(root.toJSON()), /Подготовка к этапу/);
     assert.match(audios[0].src, /stage-1-ujjayi\.mp3$/);
-    assert.deepEqual(root.root.findAllByType('img').map(img => img.props.src), [stages[0].imageLight, stages[0].imageDark]);
+    assert.deepEqual(preloads, Object.values(getBreathPreparationImages(stages[1].kind)));
+    assert.deepEqual(root.root.findAllByType('img').map(img => img.props.src), Object.values(getBreathPreparationImages(stages[0].kind)));
     await new Promise(resolve => setTimeout(resolve, 150));
     assert.equal(audios.length, 1, 'phase must not start while stage introduction plays');
     const stale = audios[0].onended;
@@ -85,7 +96,7 @@ test('stage preparation waits for audio, pauses safely, and starts phases only a
     assert.equal(audios[2].paused, true);
     assert.match(audios[3].src, /stage-2-kapalabhati-hold\.mp3$/);
     assert.match(JSON.stringify(root.toJSON()), /Подготовка к этапу/);
-    assert.deepEqual(root.root.findAllByType('img').map(img => img.props.src), [stages[1].imageLight, stages[1].imageDark]);
+    assert.deepEqual(root.root.findAllByType('img').map(img => img.props.src), Object.values(getBreathPreparationImages(stages[1].kind)));
     const stageIntroEnded = audios[3].onended;
     const startNow = root.root.findAllByType('button').find(button => button.children.includes('Начать сейчас'));
     await act(async () => { startNow.props.onClick(); });
@@ -98,6 +109,7 @@ test('stage preparation waits for audio, pauses safely, and starts phases only a
     if (root) await act(async () => root.unmount());
     stopBreathVoice();
     delete globalThis.Audio;
+    delete globalThis.Image;
     delete globalThis.window;
     delete globalThis.document;
   }

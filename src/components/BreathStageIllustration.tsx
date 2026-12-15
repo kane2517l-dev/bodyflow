@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ZoomIn, ZoomOut } from 'lucide-react';
 import { BreathStage } from '../utils/breathwork';
+import { BreathThemedCover } from './BreathThemedCover';
 
 interface BreathStageIllustrationProps {
   stage: Pick<BreathStage, 'title' | 'imageLight' | 'imageDark'>;
   variant?: 'inline' | 'preparation' | 'button';
+  preparationImages?: { light: string; dark: string };
 }
 
 /** The same illustration can be reused by any future breathing-method view. */
-export function BreathStageIllustration({ stage, variant = 'inline' }: BreathStageIllustrationProps) {
+export function BreathStageIllustration({ stage, variant = 'inline', preparationImages }: BreathStageIllustrationProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -70,15 +72,17 @@ export function BreathStageIllustration({ stage, variant = 'inline' }: BreathSta
         className={variant === 'button'
           ? 'inline-flex items-center gap-1 rounded text-[11.5px] font-semibold text-orange-600 dark:text-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'
           : variant === 'preparation'
-            ? 'block w-full max-w-[360px] h-[min(36dvh,300px)] shrink-0 mx-auto rounded-2xl border border-slate-200/70 dark:border-slate-700/70 bg-white dark:bg-slate-800 shadow-sm overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'
+            ? 'block w-full max-w-[min(420px,64dvh)] aspect-[4/3] shrink-0 mx-auto rounded-2xl shadow-sm overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'
             : 'mt-3 block w-full max-w-[360px] mx-auto rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-sm overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'}
       >
         {variant === 'button' ? (
           <><ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />Схема этапа</>
+        ) : variant === 'preparation' && preparationImages ? (
+          <BreathThemedCover {...preparationImages} alt={`Подготовка: ${stage.title}`} />
         ) : (
           <>
-            <img src={lightUrl} alt={imageAlt} loading="lazy" decoding="async" className={`block dark:hidden w-full ${variant === 'preparation' ? 'h-full object-contain' : 'h-auto'}`} />
-            <img src={darkUrl} alt={imageAlt} loading="lazy" decoding="async" className={`hidden dark:block w-full ${variant === 'preparation' ? 'h-full object-contain' : 'h-auto'}`} />
+            <img src={lightUrl} alt={imageAlt} loading="lazy" decoding="async" className="block dark:hidden w-full h-auto" />
+            <img src={darkUrl} alt={imageAlt} loading="lazy" decoding="async" className="hidden dark:block w-full h-auto" />
           </>
         )}
       </button>

@@ -1,3 +1,4 @@
+import { getBreathPreparationImages } from '../utils/breathPreparationImages';
 import { BreathStageIllustration } from './BreathStageIllustration';
 import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, playBreathPhaseVoice, stopBreathVoice, getBreathVoiceGeneration } from '../utils/breathVoiceAudio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -107,6 +108,18 @@ export function BreathPracticeScreen({
   vibrationRef.current = isVibrationEnabled;
 
   const current = flatPhases[flatIndex];
+  const nextStageKind = current ? stages[current.stageIndex + 1]?.kind : undefined;
+  useEffect(() => {
+    if (!nextStageKind || typeof Image === 'undefined') return;
+    const images = getBreathPreparationImages(nextStageKind);
+    // Warm both themes without changing the visible stage or its timer.
+    const preloads = [images.light, images.dark].map(src => {
+      const image = new Image();
+      image.src = src;
+      return image;
+    });
+    return () => { preloads.forEach(image => { image.onload = null; image.onerror = null; }); };
+  }, [nextStageKind]);
   const phase = current?.phase;
   const stage = current?.stage;
 
@@ -495,13 +508,13 @@ export function BreathPracticeScreen({
       setIsPreparing(false);
     };
     return (
-      <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden bg-orange-50 dark:bg-slate-950 text-center">
+      <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden bg-[#FDFBF7] dark:bg-[#0F172A] text-center">
         <div className="min-h-[100dvh] w-full max-w-lg mx-auto flex flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={handleClose} aria-label="Завершить практику" className="self-end rounded-full px-3 py-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
           <div className="flex-1 flex flex-col items-center justify-center gap-2 py-2">
             <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
             <h2 className="max-w-sm text-xl sm:text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
-            <BreathStageIllustration stage={stage} variant="preparation" />
+            <BreathStageIllustration stage={stage} variant="preparation" preparationImages={getBreathPreparationImages(stage.kind)} />
             <p className="max-w-xs text-sm leading-snug text-slate-600 dark:text-slate-300">{isPaused ? 'Подготовка на паузе.' : 'Дыхательный цикл начнётся после вступления.'}</p>
           </div>
           <div className="w-full max-w-sm mx-auto flex gap-2 pt-2">
