@@ -87,6 +87,8 @@ export function BreathPracticeScreen({
     () => flatPhases[0]?.phase.durationSec ?? 0
   );
   const [isPaused, setIsPaused] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(true);
+  const [preparationKey, setPreparationKey] = useState(0);
   const [isTechniqueOpen, setIsTechniqueOpen] = useState(false);
 
   const completedRef = useRef(false);
@@ -192,10 +194,11 @@ export function BreathPracticeScreen({
     }
 
     const nextEntry = flatPhases[flatIndex + 1];
-    if (isVoiceEnabled && !pausedRef.current) {
-      if (nextEntry.stageIndex !== currentEntry.stageIndex) {
-        playBreathVoiceSequence([getBreathStageVoice(nextEntry.stage.kind)], true);
-      }
+    if (nextEntry.stageIndex !== currentEntry.stageIndex) {
+      stopBreathVoice();
+      setIsPreparing(true);
+      setPreparationKey(key => key + 1);
+    } else if (isVoiceEnabled && !pausedRef.current) {
       playBreathPhaseVoice(getBreathPhaseVoice(nextEntry));
     }
     setFlatIndex(flatIndex + 1);
@@ -252,9 +255,29 @@ export function BreathPracticeScreen({
     if (!isVoiceEnabled) stopBreathVoice();
   }, [isVoiceEnabled]);
 
+  // No phase clock, pulse or first command starts until this stage introduction ends.
+  useEffect(() => {
+    if (!isPreparing || isPaused || isExitConfirmationOpen || !current) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let token: number | undefined;
+    const beginPhase = () => {
+      if (cancelled || pausedRef.current || isClosedRef.current) return;
+      if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current));
+      setIsPreparing(false);
+    };
+    if (isVoiceEnabled) token = playBreathVoiceSequence([getBreathStageVoice(current.stage.kind)], false, beginPhase);
+    else timer = setTimeout(beginPhase, 1000);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      if (token !== undefined) stopBreathVoice(token);
+    };
+  }, [isPreparing, isPaused, isExitConfirmationOpen, current, isVoiceEnabled, preparationKey]);
+
   // Timer callbacks only update the clock; transition is separately cancellable.
   useEffect(() => {
-    if (isPaused || !phase || isExitConfirmationOpen) return;
+    if (isPreparing || isPaused || !phase || isExitConfirmationOpen) return;
     pausedRef.current = false;
     activeSinceRef.current = performance.now();
     const tick = () => {
@@ -277,10 +300,10 @@ export function BreathPracticeScreen({
       settleTime();
       activeSinceRef.current = null;
     };
-  }, [isPaused, isExitConfirmationOpen, phase, flatIndex, settleTime, clearTransition, advance]);
+  }, [isPreparing, isPaused, isExitConfirmationOpen, phase, flatIndex, settleTime, clearTransition, advance]);
 
   useEffect(() => {
-    if (isPaused || !phase || !isSoundEnabled || isExitConfirmationOpen) return;
+    if (isPreparing || isPaused || !phase || !isSoundEnabled || isExitConfirmationOpen) return;
     if (phase.kind === 'bhastrika') {
       let inhale = true;
       const pulse = () => {
@@ -298,16 +321,16 @@ export function BreathPracticeScreen({
       }, 1000);
       return () => window.clearInterval(id);
     }
-  }, [isPaused, phase, isSoundEnabled, isExitConfirmationOpen]);
+  }, [isPreparing, isPaused, phase, isSoundEnabled, isExitConfirmationOpen]);
 
   // Soft orientation pulse every 10s during holds
   useEffect(() => {
-    if (isPaused || !phase || !isHoldPhase(phase.kind) || !isSoundEnabled) return;
+    if (isPreparing || isPaused || !phase || !isHoldPhase(phase.kind) || !isSoundEnabled) return;
     const id = window.setInterval(() => {
       if (!pausedRef.current && !isClosedRef.current) playHoldPulse();
     }, 10000);
     return () => window.clearInterval(id);
-  }, [isPaused, phase, isSoundEnabled]);
+  }, [isPreparing, isPaused, phase, isSoundEnabled]);
 
   // Screen Wake Lock: keep the display on during practice
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -398,12 +421,9 @@ export function BreathPracticeScreen({
     clearTransition();
     recordPhase(false);
     cycleIntactRef.current = true;
-    if (target === flatIndex && !pausedRef.current) activeSinceRef.current = performance.now();
-    if (isVoiceEnabled && !pausedRef.current) {
-      playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind)], true);
-      playBreathPhaseVoice(getBreathPhaseVoice(entry));
-    }
-    else stopBreathVoice();
+    stopBreathVoice();
+    setIsPreparing(true);
+    setPreparationKey(key => key + 1);
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) playBreathBowl(false);
@@ -426,11 +446,9 @@ export function BreathPracticeScreen({
     clearTransition();
     recordPhase(false);
     cycleIntactRef.current = true;
-    if (isVoiceEnabled && !pausedRef.current) {
-      playBreathVoiceSequence([getBreathStageVoice(entry.stage.kind)], true);
-      playBreathPhaseVoice(getBreathPhaseVoice(entry));
-    }
-    else stopBreathVoice();
+    stopBreathVoice();
+    setIsPreparing(true);
+    setPreparationKey(key => key + 1);
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) playBreathBowl(false);
@@ -445,7 +463,7 @@ export function BreathPracticeScreen({
 
   const animatedSeconds = phase && (isHoldPhase(phase.kind) || phase.kind === 'kapalabhati' || phase.kind === 'bhastrika') ? null : secondsLeftInPhase;
   useEffect(() => {
-    if (isPaused || isExitConfirmationOpen || !phase) {
+    if (isPreparing || isPaused || isExitConfirmationOpen || !phase) {
       sphereControls.stop();
       return;
     }
@@ -461,9 +479,29 @@ export function BreathPracticeScreen({
         ? { scale: [1, 1.015, 1], transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } }
         : { scale: expand ? 0.62 + 0.38 * t : shrink ? 1 - 0.38 * t : 0.82,
             transition: { duration: 1, ease: 'easeInOut' } });
-  }, [sphereControls, isPaused, isExitConfirmationOpen, phase, animatedSeconds]);
+  }, [sphereControls, isPreparing, isPaused, isExitConfirmationOpen, phase, animatedSeconds]);
 
   if (!current || !phase || !stage) return null;
+
+  if (isPreparing) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col px-5 py-6 text-center bg-orange-50 dark:bg-slate-950">
+        <button type="button" onClick={handleClose} aria-label="Завершить практику" className="self-end rounded-full px-3 py-2 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 py-8">
+          <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
+          <h2 className="max-w-sm text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
+          <p className="max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-300">{isPaused ? 'Подготовка на паузе.' : 'Устройтесь удобно. Дыхательный цикл начнётся после вступления.'}</p>
+        </div>
+        <button type="button" onClick={() => {
+          if (isPaused) {
+            if (isSoundEnabled) unlockBreathAudio();
+            pausedRef.current = false;
+            setIsPaused(false);
+          } else pausePractice();
+        }} className="w-full max-w-sm mx-auto rounded-2xl bg-orange-500 px-4 py-4 font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{isPaused ? 'Продолжить' : 'Пауза'}</button>
+      </div>
+    );
+  }
 
   const phaseColor = isHoldPhase(phase.kind) ? HOLD_ACCENT : PHASE_COLORS[phase.kind] ?? '#F97316';
   const stageNumber = stage.number;
@@ -618,7 +656,6 @@ export function BreathPracticeScreen({
                 setIsPaused(false);
               } else {
                 pausePractice();
-                if (isVoiceEnabled) playBreathVoiceSequence(['practice-pause']);
               }
             }}
             className="flex-1 min-w-[110px] max-[390px]:flex-[1.4_1_0%] max-[390px]:min-w-0 h-[50px] px-4 max-[390px]:px-1 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 max-[390px]:gap-1 max-[390px]:text-[13px] bg-orange-500 hover:bg-orange-600 text-white shadow-[0_6px_18px_rgba(249,115,22,0.22)] active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"

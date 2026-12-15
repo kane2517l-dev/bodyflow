@@ -3,7 +3,8 @@ import type { BreathFlatPhase, BreathStageKind } from './breathwork';
 // The supplied Cloudinary delivery URL uses root-level public IDs, not a breath-voice folder.
 const BASE_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/v1797279871';
 const VOICE_PREFERENCE_KEY = 'bodyflow_breath_voice_enabled';
-const STALL_TIMEOUT_MS = 20000;
+const STALL_TIMEOUT_MS = 8000;
+const MAX_PLAYBACK_MS = 120000;
 
 export type BreathVoiceClip =
   | 'practice-start' | 'practice-pause' | 'practice-resume' | 'practice-finish'
@@ -83,12 +84,13 @@ export function stopBreathVoice(expectedGeneration?: number): void {
 }
 
 /** Intro sequences take priority over phase changes, but not over pause or stage changes. */
-export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro = false): number {
+export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro = false, onComplete?: () => void): number {
   stopBreathVoice();
   const token = generation;
   introActive = protectIntro;
   if (typeof Audio === 'undefined' || clips.length === 0) {
     introActive = false;
+    queueMicrotask(() => { if (generation === token) onComplete?.(); });
     return token;
   }
 
@@ -99,6 +101,7 @@ export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro =
       const phase = pendingPhase;
       pendingPhase = null;
       if (phase) playBreathVoiceSequence([phase]);
+      else if (onComplete) queueMicrotask(() => { if (generation === token) onComplete(); });
       return;
     }
     const url = urlFor(clips[index]);
@@ -133,7 +136,15 @@ export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro =
       next();
     };
     audio.onplaying = () => {
-      if (generation === token && timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
+      if (generation !== token || settled) return;
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      const durationMs = Number.isFinite(audio.duration) && audio.duration > 0
+        ? Math.min(MAX_PLAYBACK_MS, Math.max(5000, audio.duration * 1000 + 3000))
+        : MAX_PLAYBACK_MS;
+      timeoutId = setTimeout(() => {
+        console.warn('[breathVoice]', url, new Error('Audio playback did not finish in time'));
+        next();
+      }, durationMs);
     };
     timeoutId = setTimeout(() => {
       if (generation !== token || settled) return;
