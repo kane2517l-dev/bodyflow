@@ -5,10 +5,11 @@ import { BreathStage } from '../utils/breathwork';
 
 interface BreathStageIllustrationProps {
   stage: Pick<BreathStage, 'title' | 'imageLight' | 'imageDark'>;
+  variant?: 'inline' | 'preparation' | 'button';
 }
 
 /** The same illustration can be reused by any future breathing-method view. */
-export function BreathStageIllustration({ stage }: BreathStageIllustrationProps) {
+export function BreathStageIllustration({ stage, variant = 'inline' }: BreathStageIllustrationProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -66,10 +67,20 @@ export function BreathStageIllustration({ stage }: BreathStageIllustrationProps)
         type="button"
         onClick={() => setIsOpen(true)}
         aria-label={`Открыть иллюстрацию: ${stage.title}`}
-        className="mt-3 block w-full max-w-[360px] mx-auto rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-sm overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+        className={variant === 'button'
+          ? 'inline-flex items-center gap-1 rounded text-[11.5px] font-semibold text-orange-600 dark:text-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'
+          : variant === 'preparation'
+            ? 'block w-full max-w-[360px] h-[min(36dvh,300px)] shrink-0 mx-auto rounded-2xl border border-slate-200/70 dark:border-slate-700/70 bg-white dark:bg-slate-800 shadow-sm overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'
+            : 'mt-3 block w-full max-w-[360px] mx-auto rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-sm overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400'}
       >
-        <img src={lightUrl} alt={imageAlt} loading="lazy" decoding="async" className="block dark:hidden w-full h-auto" />
-        <img src={darkUrl} alt={imageAlt} loading="lazy" decoding="async" className="hidden dark:block w-full h-auto" />
+        {variant === 'button' ? (
+          <><ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />Схема этапа</>
+        ) : (
+          <>
+            <img src={lightUrl} alt={imageAlt} loading="lazy" decoding="async" className={`block dark:hidden w-full ${variant === 'preparation' ? 'h-full object-contain' : 'h-auto'}`} />
+            <img src={darkUrl} alt={imageAlt} loading="lazy" decoding="async" className={`hidden dark:block w-full ${variant === 'preparation' ? 'h-full object-contain' : 'h-auto'}`} />
+          </>
+        )}
       </button>
 
       {isOpen && createPortal(
