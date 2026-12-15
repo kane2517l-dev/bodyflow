@@ -1,3 +1,4 @@
+import { BreathStageIllustration } from './BreathStageIllustration';
 import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, playBreathPhaseVoice, stopBreathVoice, getBreathVoiceGeneration } from '../utils/breathVoiceAudio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
@@ -484,21 +485,36 @@ export function BreathPracticeScreen({
   if (!current || !phase || !stage) return null;
 
   if (isPreparing) {
+    const startNow = () => {
+      if (isExitConfirmationOpen || document.hidden) return;
+      stopBreathVoice();
+      if (isPaused && isSoundEnabled) unlockBreathAudio();
+      pausedRef.current = false;
+      setIsPaused(false);
+      if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current));
+      setIsPreparing(false);
+    };
     return (
-      <div className="flex-1 min-h-0 flex flex-col px-5 py-6 text-center bg-orange-50 dark:bg-slate-950">
-        <button type="button" onClick={handleClose} aria-label="Завершить практику" className="self-end rounded-full px-3 py-2 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 py-8">
-          <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
-          <h2 className="max-w-sm text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
-          <p className="max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-300">{isPaused ? 'Подготовка на паузе.' : 'Устройтесь удобно. Дыхательный цикл начнётся после вступления.'}</p>
+      <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden bg-orange-50 dark:bg-slate-950 text-center">
+        <div className="min-h-[100dvh] w-full max-w-lg mx-auto flex flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <button type="button" onClick={handleClose} aria-label="Завершить практику" className="self-end rounded-full px-3 py-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 py-2">
+            <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
+            <h2 className="max-w-sm text-xl sm:text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
+            <BreathStageIllustration stage={stage} variant="preparation" />
+            <p className="max-w-xs text-sm leading-snug text-slate-600 dark:text-slate-300">{isPaused ? 'Подготовка на паузе.' : 'Дыхательный цикл начнётся после вступления.'}</p>
+          </div>
+          <div className="w-full max-w-sm mx-auto flex gap-2 pt-2">
+            <button type="button" onClick={() => {
+              if (isPaused) {
+                if (isSoundEnabled) unlockBreathAudio();
+                pausedRef.current = false;
+                setIsPaused(false);
+              } else pausePractice();
+            }} className="flex-1 min-w-0 rounded-2xl border border-orange-500 px-2 py-3 text-sm font-bold text-orange-700 dark:text-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{isPaused ? 'Продолжить' : 'Пауза'}</button>
+            <button type="button" onClick={startNow} disabled={isExitConfirmationOpen} className="flex-[2] min-w-0 rounded-2xl bg-orange-500 px-2 py-3 text-sm font-bold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">Начать сейчас</button>
+          </div>
         </div>
-        <button type="button" onClick={() => {
-          if (isPaused) {
-            if (isSoundEnabled) unlockBreathAudio();
-            pausedRef.current = false;
-            setIsPaused(false);
-          } else pausePractice();
-        }} className="w-full max-w-sm mx-auto rounded-2xl bg-orange-500 px-4 py-4 font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{isPaused ? 'Продолжить' : 'Пауза'}</button>
       </div>
     );
   }
@@ -551,12 +567,13 @@ export function BreathPracticeScreen({
           {stage.title}
         </h2>
 
-        {/* Collapsible technique hint for the active stage */}
-        <button
+        {/* Compact access keeps the phase animation unobstructed. */}
+        <div className="flex items-center gap-4 flex-wrap mt-1.5">
+          <button
           type="button"
           onClick={() => setIsTechniqueOpen((prev) => !prev)}
           aria-expanded={isTechniqueOpen}
-          className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 hover:text-orange-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded"
+          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 hover:text-orange-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded"
         >
           <Info className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
           <span>Техника этапа</span>
@@ -566,6 +583,8 @@ export function BreathPracticeScreen({
             <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.2} />
           )}
         </button>
+          <BreathStageIllustration stage={stage} variant="button" />
+        </div>
         {isTechniqueOpen && stage.technique && (
           <p className="mt-1.5 rounded-xl bg-white dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 px-3 py-2 text-[12px] font-medium text-slate-600 dark:text-slate-400 leading-relaxed shadow-sm">
             {stage.technique}

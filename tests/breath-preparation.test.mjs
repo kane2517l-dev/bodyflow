@@ -20,6 +20,23 @@ test('intro includes themed covers and a responsive skip control', () => {
   assert.match(html, /Пропустить вступление/);
 });
 
+test('preparation renders both theme illustrations and quick start for all six stages', () => {
+  for (const stage of buildBreathStages(10)) {
+    const html = renderToStaticMarkup(React.createElement(BreathPracticeScreen, {
+      presetId: 10, stages: [stage], isVoiceEnabled: true, isSoundEnabled: false, isVibrationEnabled: false,
+      onComplete() {}, onExit() {},
+    }));
+    assert.ok(html.includes(stage.imageLight));
+    assert.ok(html.includes(stage.imageDark));
+    assert.match(html, /dark:hidden/);
+    assert.match(html, /dark:block/);
+    assert.match(html, /object-contain/);
+    assert.match(html, /loading="lazy"/);
+    assert.match(html, /Начать сейчас/);
+    assert.match(html, /Открыть иллюстрацию/);
+  }
+});
+
 test('stage preparation waits for audio, pauses safely, and starts phases only after ended', async () => {
   const audios = [];
   const listeners = new Map();
@@ -47,6 +64,7 @@ test('stage preparation waits for audio, pauses safely, and starts phases only a
     })); });
     assert.match(JSON.stringify(root.toJSON()), /Подготовка к этапу/);
     assert.match(audios[0].src, /stage-1-ujjayi\.mp3$/);
+    assert.deepEqual(root.root.findAllByType('img').map(img => img.props.src), [stages[0].imageLight, stages[0].imageDark]);
     await new Promise(resolve => setTimeout(resolve, 150));
     assert.equal(audios.length, 1, 'phase must not start while stage introduction plays');
     const stale = audios[0].onended;
@@ -61,13 +79,21 @@ test('stage preparation waits for audio, pauses safely, and starts phases only a
     await act(async () => { audios[1].onended(); await Promise.resolve(); });
     assert.match(audios[2].src, /inhale-smooth\.mp3$/);
     assert.doesNotMatch(JSON.stringify(root.toJSON()), /Подготовка к этапу/);
+    assert.ok(root.root.findAllByType('button').some(button => button.children.includes('Схема этапа')));
     const skip = root.root.findAllByType('button').find(b => b.props['aria-label'] === 'Пропустить этап');
     await act(async () => { skip.props.onClick(); });
     assert.equal(audios[2].paused, true);
     assert.match(audios[3].src, /stage-2-kapalabhati-hold\.mp3$/);
     assert.match(JSON.stringify(root.toJSON()), /Подготовка к этапу/);
-    await act(async () => { audios[3].onended(); await Promise.resolve(); });
+    assert.deepEqual(root.root.findAllByType('img').map(img => img.props.src), [stages[1].imageLight, stages[1].imageDark]);
+    const stageIntroEnded = audios[3].onended;
+    const startNow = root.root.findAllByType('button').find(button => button.children.includes('Начать сейчас'));
+    await act(async () => { startNow.props.onClick(); });
+    assert.equal(audios[3].paused, true);
     assert.match(audios[4].src, /inhale\.mp3$/);
+    await act(async () => { stageIntroEnded(); await Promise.resolve(); });
+    assert.equal(audios.length, 5, 'an obsolete intro callback must not start another phase');
+    assert.doesNotMatch(JSON.stringify(root.toJSON()), /Подготовка к этапу/);
   } finally {
     if (root) await act(async () => root.unmount());
     stopBreathVoice();
