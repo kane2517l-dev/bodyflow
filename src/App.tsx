@@ -393,6 +393,12 @@ export default function App() {
 
   const breathStages = useMemo(() => buildBreathStages(breathPresetId), [breathPresetId]);
 
+  const handleChangeBreathVoice = (enabled: boolean) => {
+    if (!enabled) stopBreathVoice();
+    setIsBreathVoice(enabled);
+    saveBreathVoiceEnabled(enabled);
+  };
+
   const cancelIntro = () => {
     introActiveRef.current = false;
     if (introTimerRef.current !== null) clearTimeout(introTimerRef.current);
@@ -796,7 +802,7 @@ export default function App() {
                         isSoundEnabled={isBreathSound}
                         isVibrationEnabled={isBreathVibration}
                         onChangePreset={setBreathPresetId}
-                        onChangeVoice={(enabled) => { setIsBreathVoice(enabled); saveBreathVoiceEnabled(enabled); if (!enabled) stopBreathVoice(); }}
+                        onChangeVoice={handleChangeBreathVoice}
                         onChangeSound={setIsBreathSound}
                         onChangeVibration={setIsBreathVibration}
                         onStart={handleStartBreath}
@@ -811,6 +817,7 @@ export default function App() {
                         presetId={breathPresetId}
                         stages={breathStages}
                         isVoiceEnabled={isBreathVoice}
+                        onChangeVoice={handleChangeBreathVoice}
                         isSoundEnabled={isBreathSound}
                         isVibrationEnabled={isBreathVibration}
                         isExitConfirmationOpen={pendingBreathTab !== null}

@@ -1,3 +1,4 @@
+import { BreathVoiceToggle } from './BreathVoiceToggle';
 import { getBreathPreparationImages } from '../utils/breathPreparationImages';
 import { BreathStageIllustration } from './BreathStageIllustration';
 import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, playBreathPhaseVoice, stopBreathVoice, getBreathVoiceGeneration } from '../utils/breathVoiceAudio';
@@ -29,6 +30,7 @@ interface BreathPracticeScreenProps {
   presetId: BreathPresetId;
   stages: BreathStage[];
   isVoiceEnabled: boolean;
+  onChangeVoice: (enabled: boolean) => void;
   isSoundEnabled: boolean;
   isVibrationEnabled: boolean;
   isExitConfirmationOpen?: boolean;
@@ -72,6 +74,7 @@ export function BreathPracticeScreen({
   presetId,
   stages,
   isVoiceEnabled,
+  onChangeVoice,
   isSoundEnabled,
   isVibrationEnabled,
   isExitConfirmationOpen = false,
@@ -102,6 +105,8 @@ export function BreathPracticeScreen({
   const phaseTransitionRef = useRef<number | null>(null);
   const finishedNaturallyRef = useRef(false);
   const sphereControls = useAnimationControls();
+  const voiceRef = useRef(isVoiceEnabled);
+  voiceRef.current = isVoiceEnabled;
   const soundRef = useRef(isSoundEnabled);
   soundRef.current = isSoundEnabled;
   const vibrationRef = useRef(isVibrationEnabled);
@@ -277,17 +282,17 @@ export function BreathPracticeScreen({
     let token: number | undefined;
     const beginPhase = () => {
       if (cancelled || pausedRef.current || isClosedRef.current) return;
-      if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current));
+      if (voiceRef.current) playBreathPhaseVoice(getBreathPhaseVoice(current));
       setIsPreparing(false);
     };
-    if (isVoiceEnabled) token = playBreathVoiceSequence([getBreathStageVoice(current.stage.kind)], false, beginPhase);
+    if (voiceRef.current) token = playBreathVoiceSequence([getBreathStageVoice(current.stage.kind)], false, beginPhase);
     else timer = setTimeout(beginPhase, 1000);
     return () => {
       cancelled = true;
       if (timer !== null) clearTimeout(timer);
       if (token !== undefined) stopBreathVoice(token);
     };
-  }, [isPreparing, isPaused, isExitConfirmationOpen, current, isVoiceEnabled, preparationKey]);
+  }, [isPreparing, isPaused, isExitConfirmationOpen, current, preparationKey]);
 
   // Timer callbacks only update the clock; transition is separately cancellable.
   useEffect(() => {
@@ -497,6 +502,15 @@ export function BreathPracticeScreen({
 
   if (!current || !phase || !stage) return null;
 
+  const handleVoiceChange = (enabled: boolean) => {
+    if (!enabled) {
+      stopBreathVoice();
+      // Keep a user-initiated or automatic pause intact, but end the intro wait.
+      if (isPreparing) setIsPreparing(false);
+    }
+    onChangeVoice(enabled);
+  };
+
   if (isPreparing) {
     const startNow = () => {
       if (isExitConfirmationOpen || document.hidden) return;
@@ -510,7 +524,10 @@ export function BreathPracticeScreen({
     return (
       <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden bg-[#FDFBF7] dark:bg-[#0F172A] text-center">
         <div className="min-h-[100dvh] w-full max-w-lg mx-auto flex flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={handleClose} aria-label="Завершить практику" className="self-end rounded-full px-3 py-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
+          <div className="self-end flex items-center gap-2">
+            <BreathVoiceToggle enabled={isVoiceEnabled} onChange={handleVoiceChange} />
+            <button type="button" onClick={handleClose} aria-label="Завершить практику" className="rounded-full px-3 py-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
+          </div>
           <div className="flex-1 flex flex-col items-center justify-center gap-2 py-2">
             <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
             <h2 className="max-w-sm text-xl sm:text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
@@ -553,6 +570,7 @@ export function BreathPracticeScreen({
             <span className="text-[12px] font-bold text-slate-900 dark:text-slate-100 tabular-nums">
               −{formatBreathTime(sessionLeftSec)}
             </span>
+            <BreathVoiceToggle enabled={isVoiceEnabled} onChange={handleVoiceChange} />
             <button
               type="button"
               onClick={handleClose}
