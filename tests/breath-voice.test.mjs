@@ -102,3 +102,41 @@ test('media errors and autoplay rejections include the URL and reason', async ()
     delete globalThis.Audio;
   }
 });
+
+test('completion only runs after ended or an error, and cancellation invalidates it', async () => {
+  let instance;
+  let completions = 0;
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  globalThis.Audio = class {
+    constructor(url) { instance = this; this.src = url; this.currentTime = 0; }
+    setAttribute() {} pause() { this.paused = true; }
+    play() { return Promise.resolve(); }
+  };
+  try {
+    playBreathVoiceSequence(['stage-1-ujjayi'], false, () => completions++);
+    await Promise.resolve();
+    assert.equal(completions, 0);
+    instance.onended();
+    await Promise.resolve();
+    assert.equal(completions, 1);
+    playBreathVoiceSequence(['stage-2-kapalabhati-hold'], false, () => completions++);
+    const stale = instance.onended;
+    stopBreathVoice();
+    stale();
+    await Promise.resolve();
+    assert.equal(completions, 1);
+    playBreathVoiceSequence(['stage-3-bhastrika-hold'], false, () => completions++);
+    instance.error = { code: 4 };
+    instance.onerror({ type: 'error' });
+    await Promise.resolve();
+    assert.equal(completions, 2);
+    assert.equal(warnings[0][0], '[breathVoice]');
+    assert.match(warnings[0][1], /stage-3-bhastrika-hold\.mp3$/);
+  } finally {
+    stopBreathVoice();
+    console.warn = warn;
+    delete globalThis.Audio;
+  }
+});

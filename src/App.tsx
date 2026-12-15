@@ -1,8 +1,9 @@
-import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathStageVoice, getBreathPhaseVoice, playBreathPhaseVoice } from './utils/breathVoiceAudio';
+import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathVoiceGeneration } from './utils/breathVoiceAudio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
+import { BreathIntroScreen } from './components/BreathIntroScreen';
 import { BreathFinishScreen, BreathSummary } from './components/BreathFinishScreen';
 import { BreathPracticeScreen } from './components/BreathPracticeScreen';
 import { BreathSetupScreen } from './components/BreathSetupScreen';
@@ -59,7 +60,6 @@ import { unlockAudio } from './utils/sound';
 import {
   BreathPresetId,
   buildBreathStages,
-  flattenBreathSession,
 } from './utils/breathwork';
 import { unlockBreathAudio } from './utils/breathSound';
 import {
@@ -106,7 +106,7 @@ import {
 } from './utils/music';
 
 type AppScreen = 'home' | 'preview' | 'player' | 'finish' | 'safety-warning';
-type BreathStep = 'setup' | 'practice' | 'finish';
+type BreathStep = 'setup' | 'intro' | 'practice' | 'finish';
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
@@ -187,6 +187,9 @@ export default function App() {
   );
   const [activeTab, setActiveTab] = useState<AppTab>('sos');
   const [breathStep, setBreathStep] = useState<BreathStep>('setup');
+  const introActiveRef = useRef(false);
+  const introMountedRef = useRef(false);
+  const introTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingBreathTab, setPendingBreathTab] = useState<AppTab | null>(null);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
   const [isBreathVoice, setIsBreathVoice] = useState(loadBreathVoiceEnabled);
@@ -390,17 +393,61 @@ export default function App() {
 
   const breathStages = useMemo(() => buildBreathStages(breathPresetId), [breathPresetId]);
 
-  const handleStartBreath = () => {
-    unlockBreathAudio();
-    if (isBreathVoice && breathStages[0]) {
-      playBreathVoiceSequence(['practice-start', getBreathStageVoice(breathStages[0].kind)], true);
-      const first = flattenBreathSession(breathStages)[0];
-      if (first) playBreathPhaseVoice(getBreathPhaseVoice(first));
-    }
-    else stopBreathVoice();
-    setBreathKey((prev) => prev + 1);
+  const cancelIntro = () => {
+    introActiveRef.current = false;
+    if (introTimerRef.current !== null) clearTimeout(introTimerRef.current);
+    introTimerRef.current = null;
+    stopBreathVoice();
+  };
+
+  const finishIntro = () => {
+    if (!introActiveRef.current) return;
+    cancelIntro();
     setBreathStep('practice');
   };
+
+  const handleStartBreath = () => {
+    unlockBreathAudio();
+    cancelIntro();
+    introActiveRef.current = true;
+    setBreathKey((prev) => prev + 1);
+    setBreathStep('intro');
+    // Start inside the user's click so mobile browsers can grant audio permission.
+    const startedAt = performance.now();
+    if (isBreathVoice) playBreathVoiceSequence(['practice-start'], false, () => {
+      const remaining = Math.max(0, 350 - (performance.now() - startedAt));
+      if (remaining > 0) introTimerRef.current = setTimeout(finishIntro, remaining);
+      else finishIntro();
+    });
+    else introTimerRef.current = setTimeout(finishIntro, 1200);
+  };
+
+  useEffect(() => {
+    if (breathStep !== 'intro') return;
+    introMountedRef.current = true;
+    const pauseIntro = () => {
+      stopBreathVoice();
+      if (introTimerRef.current !== null) clearTimeout(introTimerRef.current);
+      introTimerRef.current = null;
+    };
+    const onVisibility = () => { if (document.hidden) pauseIntro(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', pauseIntro);
+    return () => {
+      introMountedRef.current = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', pauseIntro);
+      if (introTimerRef.current !== null) clearTimeout(introTimerRef.current);
+      introTimerRef.current = null;
+      const generation = getBreathVoiceGeneration();
+      queueMicrotask(() => {
+        if (!introMountedRef.current && introActiveRef.current) {
+          introActiveRef.current = false;
+          stopBreathVoice(generation);
+        }
+      });
+    };
+  }, [breathStep]);
 
   const handleSelectZone = (zone: BodyZone) => {
     setActiveScenario(null);
@@ -754,6 +801,9 @@ export default function App() {
                         onChangeVibration={setIsBreathVibration}
                         onStart={handleStartBreath}
                       />
+                    )}
+                    {breathStep === 'intro' && (
+                      <BreathIntroScreen onSkip={finishIntro} onExit={() => { cancelIntro(); setBreathStep('setup'); }} />
                     )}
                     {breathStep === 'practice' && (
                       <BreathPracticeScreen
