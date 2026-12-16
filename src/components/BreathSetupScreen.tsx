@@ -101,7 +101,16 @@ export function BreathSetupScreen({
       </header>
 
       <main className="flex-1 flex flex-col gap-3 px-4 pt-4 pb-6">
-        {onCustomRhythm && <button type="button" onClick={onCustomRhythm} className="self-start inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-600 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"><Timer className="w-4 h-4" /> Свой ритм</button>}
+        {onCustomRhythm && (
+          <button
+            type="button"
+            onClick={onCustomRhythm}
+            className="self-start inline-flex items-center gap-2 rounded-xl border border-rose-700/20 bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-rose-700 active:scale-[0.99] dark:border-rose-400/20 dark:bg-rose-600 dark:hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+          >
+            <Timer className="w-4 h-4" aria-hidden="true" />
+            Свой ритм
+          </button>
+        )}
         <section aria-label="Формат времени">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
             Формат времени
