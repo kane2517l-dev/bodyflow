@@ -23,6 +23,7 @@ const TAB_META: Record<
 export function ModeTabs({ mode, onChange }: ModeTabsProps) {
   return (
     <div
+      data-tour="modes"
       role="tablist"
       aria-label="Режим тренировки"
       className="grid grid-cols-4 gap-1 p-1.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60"

@@ -281,3 +281,20 @@
   }
 }
 
+
+@keyframes tour-glow {
+  0%, 100% { opacity: .7; box-shadow: 0 0 0 2px #fb923c, 0 0 16px 5px rgba(249, 115, 22, .35); }
+  50% { opacity: 1; box-shadow: 0 0 0 3px #fdba74, 0 0 26px 9px rgba(249, 115, 22, .5); }
+}
+@keyframes tour-zone-pulse {
+  0%, 100% { fill: #fb923c; fill-opacity: .35; stroke: #f97316; stroke-opacity: .7; }
+  50% { fill: #f97316; fill-opacity: .85; stroke: #fff7ed; stroke-opacity: 1; }
+}
+.tour-glow { animation: tour-glow 2s ease-in-out infinite; }
+.tour-zone { animation: tour-zone-pulse 2.4s ease-in-out infinite; }
+.tour-zone-delayed { animation-delay: -1.2s; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-glow, .tour-zone { animation: none; }
+  .tour-glow { box-shadow: 0 0 0 3px #fb923c; }
+  .tour-zone { fill: #f97316; fill-opacity: .7; stroke: #fff7ed; stroke-opacity: 1; }
+}

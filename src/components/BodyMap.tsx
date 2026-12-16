@@ -13,6 +13,7 @@ import { getZoneWorkoutCount } from '../utils/storage';
 
 interface BodyMapProps {
   mode: WorkoutMode;
+  tourStep?: number | null;
   side: BodySide;
   selectedZoneId: string | null;
   zoneWorkoutCounts?: Record<string, number>;
@@ -333,6 +334,7 @@ const BACK_ZONE_SPECS: ZoneSvgSpec[] = [
 
 export function BodyMap({
   mode,
+  tourStep = null,
   side,
   selectedZoneId,
   zoneWorkoutCounts = {},
@@ -471,7 +473,7 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <div className="relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] aspect-[328/462] select-none">
+            <div data-tour="body" className={`relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] aspect-[328/462] select-none ${tourStep === 0 ? 'max-sm:!w-[min(100%,clamp(190px,calc(71dvh-195px),298px))]' : ''}`} >
               <svg
                 viewBox="16 6 328 462"
                 className="w-full h-full block overflow-visible"
@@ -644,6 +646,7 @@ export function BodyMap({
                       <path
                         key={idx}
                         d={pathD}
+                        className={tourStep === 0 && (spec.id === 'neck-front' || spec.id === 'neck-back' || spec.id === 'shoulders' || spec.id === 'upper-back') ? `tour-zone ${spec.id === 'shoulders' || spec.id === 'upper-back' ? 'tour-zone-delayed' : ''}` : undefined}
                         fill={fillColor}
                         fillOpacity={fillOpacity}
                         stroke={strokeColor}
@@ -819,11 +822,12 @@ export function BodyMap({
         {/* Reserved space below the illustration keeps this control away from labels and feet. */}
         <button
           type="button"
+          data-tour="scenarios"
           onClick={selectedZoneId ? () => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); } : onOpenQuickScenarios}
-          aria-label={selectedZoneId ? 'Сбросить выбор зон' : 'Быстрые сценарии'}
+          aria-label={selectedZoneId && tourStep !== 2 ? 'Сбросить выбор зон' : 'Быстрые сценарии'}
           className="absolute bottom-0 right-0 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-white px-3 text-xs font-bold text-slate-800 shadow-md transition-colors hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
         >
-          {selectedZoneId ? <><RotateCcw className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Сбросить</> : <>Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /></>}
+          {selectedZoneId && tourStep !== 2 ? <><RotateCcw className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Сбросить</> : <>Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /></>}
         </button>
       </div>
     </section>
