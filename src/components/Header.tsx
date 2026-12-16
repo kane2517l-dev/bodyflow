@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Flame, Settings, User } from 'lucide-react';
+import { CircleHelp, Flame, Settings, User } from 'lucide-react';
 import { MODE_THEMES, WorkoutMode } from '../types/workout';
 import {
   AvatarGender,
@@ -19,6 +19,7 @@ interface HeaderProps {
   onOpenProfile: () => void;
   onOpenProgress: () => void;
   onOpenSettings: () => void;
+  onOpenHelp: () => void;
 }
 
 const RING_RADIUS = 18.25;
@@ -35,6 +36,7 @@ export function Header({
   onOpenProfile,
   onOpenProgress,
   onOpenSettings,
+  onOpenHelp,
 }: HeaderProps) {
   const theme = MODE_THEMES[mode];
   const avatar3dUrl = getSilhouetteImageUrl(avatarGender, avatarLevel);
@@ -52,7 +54,7 @@ export function Header({
   const hasActiveStreak = streakDays > 0;
 
   return (
-    <header className="sticky top-0 z-30 h-[56px] sm:h-[58px] px-3.5 sm:px-4 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 transition-colors">
+    <header className="sticky top-0 z-30 h-[56px] sm:h-[58px] px-2.5 sm:px-4 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 transition-colors">
       <div className="flex items-center min-w-0">
         <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 leading-none">
           Body
@@ -65,11 +67,11 @@ export function Header({
         </span>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
         <button
           type="button"
           onClick={onOpenProgress}
-          className={`h-9 px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+          className={`h-9 max-w-[76px] px-2 sm:px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
             hasActiveStreak
               ? 'bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/35 text-orange-600 dark:text-orange-400 shadow-sm hover:bg-orange-100/75 dark:hover:bg-orange-500/20'
               : 'bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80'
@@ -85,7 +87,7 @@ export function Header({
             }`}
             strokeWidth={2.2}
           />
-          <span className="tabular-nums leading-none">{streakDays}</span>
+          <span className="tabular-nums leading-none truncate">{streakDays}</span>
         </button>
 
         {/* Unified Smart Profile Circle with Level Progress Ring */}
@@ -159,6 +161,16 @@ export function Header({
           <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#F97316] text-white shadow-sm whitespace-nowrap leading-none tabular-nums">
             Ур. {avatarLevel}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenHelp}
+          aria-label="Как пользоваться приложением"
+          title="Как пользоваться"
+          className="w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-transform active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+        >
+          <CircleHelp className="w-[18px] h-[18px]" aria-hidden="true" strokeWidth={2} />
         </button>
 
         <button
