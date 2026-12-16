@@ -412,7 +412,7 @@ export function BodyMap({
               style={{ color: activeTextColor }}
               aria-label={`Открыть список упражнений для зоны: ${activeZone.name}`}
             >
-              <span className="truncate">{activeZone.name}</span>
+              <span className="min-w-0 break-words">{activeZone.name}</span>
               <ArrowRight
                 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                 strokeWidth={2.5}
@@ -428,12 +428,6 @@ export function BodyMap({
           )}
         </div>
 
-        {selectedZoneId && (
-          <button type="button" onClick={() => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); }} aria-label="Сбросить выбор зон" className="min-h-10 inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" /> Сбросить
-          </button>
-        )}
-        <div className={selectedZoneId ? 'w-full flex justify-end sm:w-auto' : 'shrink-0'}>
         <div
           role="group"
           aria-label="Сторона тела"
@@ -464,11 +458,10 @@ export function BodyMap({
             Сзади
           </button>
         </div>
-        </div>
       </div>
 
       {/* Interactive 2D SVG Canvas */}
-      <div className="relative flex items-center justify-center pb-0.5">
+      <div className="relative flex items-center justify-center pb-12">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={side}
@@ -478,10 +471,10 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <div className="relative w-full max-w-[298px] min-[390px]:max-w-[309px] h-[min(46dvh,420px)] sm:h-auto sm:max-w-[341px] sm:aspect-[328/462] select-none">
+            <div className="relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] aspect-[328/462] select-none">
               <svg
                 viewBox="16 6 328 462"
-                className="w-auto max-w-full h-full block mx-auto overflow-visible"
+                className="w-full h-full block overflow-visible"
                 role="img"
                 aria-label={
                   side === 'front'
@@ -708,6 +701,28 @@ export function BodyMap({
                   </g>
                 );
               })}
+
+              {/* Gentle muscle contours sit above the zones without intercepting taps. */}
+              <g pointerEvents="none" fill="none" stroke="var(--bf-body-stroke)" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.5">
+                {side === 'front' ? (
+                  <>
+                    <path d="M 128,105 Q 135,101 143,107 M 232,105 Q 225,101 217,107" />
+                    <path d="M 149,127 Q 162,139 177,133 M 211,127 Q 198,139 183,133" />
+                    <path d="M 158,158 Q 165,162 173,160 M 202,158 Q 195,162 187,160 M 159,178 Q 166,181 173,179 M 201,178 Q 194,181 187,179" />
+                    <path d="M 143,261 Q 150,287 155,314 M 217,261 Q 210,287 205,314 M 164,266 Q 165,291 162,318 M 196,266 Q 195,291 198,318" />
+                    <path d="M 153,373 Q 158,387 157,405 M 207,373 Q 202,387 203,405" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M 151,100 Q 165,104 175,116 M 209,100 Q 195,104 185,116" />
+                    <path d="M 147,122 Q 151,142 164,151 M 213,122 Q 209,142 196,151" />
+                    <path d="M 155,175 Q 162,189 175,194 M 205,175 Q 198,189 185,194" />
+                    <path d="M 145,239 Q 154,251 175,250 M 215,239 Q 206,251 185,250" />
+                    <path d="M 144,262 Q 150,291 155,321 M 216,262 Q 210,291 205,321" />
+                    <path d="M 152,370 Q 145,392 157,417 M 208,370 Q 215,392 203,417" />
+                  </>
+                )}
+              </g>
               </svg>
 
               {/* Coordinate-locked HTML callout labels & compact worked-zone counters */}
@@ -756,7 +771,7 @@ export function BodyMap({
                       onPointerCancel={() => setPressedZoneId(null)}
                       onClick={() => handleZoneTap(zone)}
                       className={`pointer-events-auto absolute -translate-y-1/2 flex flex-col justify-center rounded-lg px-1 py-1 cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
-                        isLeft ? 'items-end text-right left-[-2px] right-[68%] sm:left-[-8px] sm:right-[75.5%]' : 'items-start text-left left-[68%] right-[-2px] sm:left-[75.5%] sm:right-[-8px]'
+                        isLeft ? 'items-end text-right left-[-8px] right-[75.5%]' : 'items-start text-left left-[75.5%] right-[-8px]'
                       }`}
                       style={{
                         top: `${((spec.labelY - 6) / 462) * 100}%`,
@@ -801,16 +816,15 @@ export function BodyMap({
           </motion.div>
         </AnimatePresence>
 
-      </div>
-
-      {/* Keep the scroll action clear of the feet and zone labels. */}
-      <div className="relative mt-1">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 inset-y-0 rounded-b-2xl bg-gradient-to-t from-slate-100/80 via-white/70 to-transparent dark:from-slate-900/70 dark:via-slate-800/80 dark:to-transparent" />
-        <div className="relative flex items-center justify-center">
-          <button type="button" onClick={onOpenQuickScenarios} className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-200/80 bg-white/90 px-3 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-orange-50 dark:border-orange-400/25 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
-            Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
-          </button>
-        </div>
+        {/* Reserved space below the illustration keeps this control away from labels and feet. */}
+        <button
+          type="button"
+          onClick={selectedZoneId ? () => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); } : onOpenQuickScenarios}
+          aria-label={selectedZoneId ? 'Сбросить выбор зон' : 'Быстрые сценарии'}
+          className="absolute bottom-0 right-0 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-white px-3 text-xs font-bold text-slate-800 shadow-md transition-colors hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+        >
+          {selectedZoneId ? <><RotateCcw className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Сбросить</> : <>Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /></>}
+        </button>
       </div>
     </section>
   );
