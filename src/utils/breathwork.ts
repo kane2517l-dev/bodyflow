@@ -17,6 +17,7 @@ export type BreathPhaseKind =
   | 'inhale'
   | 'exhale'
   | 'hold-in'
+  | 'hold-out'
   | 'kapalabhati'
   | 'bhastrika'
   | 'recovery'
@@ -52,6 +53,8 @@ export interface BreathCycleSpec {
   /** Label of one round, e.g. «Круг» */
   rounds: number;
   phases: BreathPhase[];
+  /** A truncated final round must not count as a complete round. */
+  isPartial?: boolean;
 }
 
 export interface BreathStage {
@@ -391,6 +394,7 @@ export function formatBreathTime(totalSec: number): string {
 export function isHoldPhase(kind: BreathPhaseKind): boolean {
   return (
     kind === 'hold-in' ||
+    kind === 'hold-out' ||
     kind === 'nadi-hold-left' ||
     kind === 'nadi-hold-right'
   );

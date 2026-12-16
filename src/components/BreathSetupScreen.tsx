@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, ShieldCheck, Wind } from 'lucide-react';
+import { ChevronDown, ChevronUp, ShieldCheck, Wind, Timer } from 'lucide-react';
 import { BreathStageIllustration } from './BreathStageIllustration';
 import {
   BREATH_PRESETS,
@@ -20,6 +20,7 @@ interface BreathSetupScreenProps {
   onChangeSound: (enabled: boolean) => void;
   onChangeVibration: (enabled: boolean) => void;
   onStart: () => void;
+  onCustomRhythm?: () => void;
 }
 
 function ToggleRow({
@@ -74,6 +75,7 @@ export function BreathSetupScreen({
   onChangeSound,
   onChangeVibration,
   onStart,
+  onCustomRhythm,
 }: BreathSetupScreenProps) {
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function BreathSetupScreen({
       </header>
 
       <main className="flex-1 flex flex-col gap-3 px-4 pt-4 pb-6">
+        {onCustomRhythm && <button type="button" onClick={onCustomRhythm} className="self-start inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-600 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"><Timer className="w-4 h-4" /> Свой ритм</button>}
         <section aria-label="Формат времени">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
             Формат времени
