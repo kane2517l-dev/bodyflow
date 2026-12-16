@@ -124,8 +124,14 @@ test('custom rhythm entry is a compact themed chip and opens its constructor', a
     const chip = root.root.findAllByType('button').find(button => button.children.includes('Свой ритм'));
     assert.ok(chip);
     assert.match(chip.props.className, /self-start/);
-    assert.match(chip.props.className, /bg-rose-600/);
-    assert.match(chip.props.className, /dark:hover:bg-rose-500/);
+    assert.match(chip.props.className, /bg-amber-50\/80/);
+    assert.match(chip.props.className, /dark:bg-slate-800\/75/);
+    assert.match(chip.props.className, /dark:text-amber-100\/90/);
+    assert.match(chip.props.className, /min-h-11/);
+    assert.doesNotMatch(chip.props.className, /bg-rose/);
+    const layout = JSON.stringify(root.toJSON());
+    assert.ok(layout.indexOf('Дыхательный коктейль') < layout.indexOf('Формат времени'));
+    assert.ok(layout.indexOf('Формат времени') < layout.indexOf('Свой ритм'));
     assert.doesNotMatch(chip.props.className, /\bw-full\b/);
     await act(async () => chip.props.onClick());
     assert.equal(opened, true);
