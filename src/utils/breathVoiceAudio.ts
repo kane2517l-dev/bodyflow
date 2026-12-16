@@ -27,12 +27,13 @@ export function getBreathStageVoice(kind: BreathStageKind): BreathVoiceClip {
   return STAGE_CLIPS[kind];
 }
 
-export function getBreathPhaseVoice(entry: BreathFlatPhase): BreathVoiceClip {
+export function getBreathPhaseVoice(entry: BreathFlatPhase, custom = false): BreathVoiceClip {
   switch (entry.phase.kind) {
-    case 'inhale': return entry.stage.kind === 'udjayi' ? 'inhale-smooth' : 'inhale';
-    case 'exhale': return entry.stage.kind === 'brahmari' ? 'hum' : entry.stage.kind === 'udjayi' ? 'exhale-long' : 'exhale';
+    case 'inhale': return !custom && entry.stage.kind === 'udjayi' ? 'inhale-smooth' : 'inhale';
+    case 'exhale': return !custom && entry.stage.kind === 'brahmari' ? 'hum' : !custom && entry.stage.kind === 'udjayi' ? 'exhale-long' : 'exhale';
     case 'kapalabhati': return 'exhale-sharp';
     case 'bhastrika': return 'inhale-deep';
+    case 'hold-out': return 'hold';
     case 'hold-in': return entry.stage.kind === 'kapalabhati' || entry.stage.kind === 'bhastrika' ? 'hold-locks' : 'hold';
     case 'nadi-hold-left':
     case 'nadi-hold-right': return 'hold';

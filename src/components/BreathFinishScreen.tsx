@@ -12,6 +12,7 @@ export interface BreathSummary {
 
 interface BreathFinishScreenProps {
   summary: BreathSummary;
+  isCustom?: boolean;
   isVoiceEnabled: boolean;
   onRepeat: () => void;
   onGoHome: () => void;
@@ -41,6 +42,7 @@ function SummaryCard({
 
 export function BreathFinishScreen({
   summary,
+  isCustom = false,
   isVoiceEnabled,
   onRepeat,
   onGoHome,
@@ -62,8 +64,7 @@ export function BreathFinishScreen({
           Практика завершена
         </h1>
         <p className="text-[13.5px] font-medium text-slate-500 dark:text-slate-400 leading-relaxed mt-1.5 max-w-[280px]">
-          «Дыхательный коктейль» пройден. Нервная система перезагружена —
-          почувствуйте ясность и спокойствие.
+          {isCustom ? 'Вы завершили свой дыхательный ритм. Прислушайтесь к ощущениям.' : '«Дыхательный коктейль» пройден. Нервная система перезагружена — почувствуйте ясность и спокойствие.'}
         </p>
 
         <div className="w-full flex gap-2 mt-7">

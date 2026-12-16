@@ -28,6 +28,7 @@ import {
 
 interface BreathPracticeScreenProps {
   presetId: BreathPresetId;
+  isCustom?: boolean;
   stages: BreathStage[];
   isVoiceEnabled: boolean;
   onChangeVoice: (enabled: boolean) => void;
@@ -56,6 +57,7 @@ const PHASE_COLORS: Record<string, string> = {
   inhale: '#F97316',
   exhale: '#10B981',
   'hold-in': '#6366F1',
+  'hold-out': '#6366F1',
   kapalabhati: '#F97316',
   bhastrika: '#F97316',
   recovery: '#10B981',
@@ -72,6 +74,7 @@ const HOLD_ACCENT = '#F97316';
 
 export function BreathPracticeScreen({
   presetId,
+  isCustom = false,
   stages,
   isVoiceEnabled,
   onChangeVoice,
@@ -92,7 +95,7 @@ export function BreathPracticeScreen({
     () => flatPhases[0]?.phase.durationSec ?? 0
   );
   const [isPaused, setIsPaused] = useState(false);
-  const [isPreparing, setIsPreparing] = useState(true);
+  const [isPreparing, setIsPreparing] = useState(!isCustom);
   const [preparationKey, setPreparationKey] = useState(0);
   const [isTechniqueOpen, setIsTechniqueOpen] = useState(false);
 
@@ -184,12 +187,12 @@ export function BreathPracticeScreen({
     }
     if (!completed) cycleIntactRef.current = false;
     if (current && current.phaseIndexInCycle === current.stage.cycles[current.cycleIndex].phases.length - 1) {
-      if (completed && cycleIntactRef.current && current.cycleRound === current.cycleRounds) circlesCompletedRef.current += 1;
+      if (completed && cycleIntactRef.current && (isCustom ? !current.stage.cycles[current.cycleIndex].isPartial : current.cycleRound === current.cycleRounds)) circlesCompletedRef.current += 1;
       cycleIntactRef.current = true;
     }
     activeSinceRef.current = null;
     phaseElapsedMsRef.current = 0;
-  }, [settleTime, phase, current]);
+  }, [settleTime, phase, current, isCustom]);
 
   const advance = useCallback((natural = false) => {
     const currentEntry = flatPhases[flatIndex];
@@ -218,7 +221,7 @@ export function BreathPracticeScreen({
       setIsPreparing(true);
       setPreparationKey(key => key + 1);
     } else if (isVoiceEnabled && !pausedRef.current) {
-      playBreathPhaseVoice(getBreathPhaseVoice(nextEntry));
+      playBreathPhaseVoice(getBreathPhaseVoice(nextEntry, isCustom));
     }
     setFlatIndex(flatIndex + 1);
     setSecondsLeftInPhase(nextEntry.phase.durationSec);
@@ -227,7 +230,7 @@ export function BreathPracticeScreen({
       else playBreathPhaseBell(nextEntry.phase.kind);
     }
     triggerVibrate(18, vibrationRef.current);
-  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled]);
+  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled, isCustom]);
 
   const pausePractice = useCallback(() => {
     if (pausedRef.current || completedRef.current || isClosedRef.current) return;
@@ -282,7 +285,7 @@ export function BreathPracticeScreen({
     let token: number | undefined;
     const beginPhase = () => {
       if (cancelled || pausedRef.current || isClosedRef.current) return;
-      if (voiceRef.current) playBreathPhaseVoice(getBreathPhaseVoice(current));
+      if (voiceRef.current) playBreathPhaseVoice(getBreathPhaseVoice(current, isCustom));
       setIsPreparing(false);
     };
     if (voiceRef.current) token = playBreathVoiceSequence([getBreathStageVoice(current.stage.kind)], false, beginPhase);
@@ -518,7 +521,7 @@ export function BreathPracticeScreen({
       if (isPaused && isSoundEnabled) unlockBreathAudio();
       pausedRef.current = false;
       setIsPaused(false);
-      if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current));
+      if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current, isCustom));
       setIsPreparing(false);
     };
     return (
@@ -564,7 +567,7 @@ export function BreathPracticeScreen({
       <header className="shrink-0 px-4 pt-5 pb-3">
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-            Этап {stageNumber}/6 • Круг {current.cycleRound} из {current.cycleRounds}
+            {isCustom ? `Круг ${stage.cycles.slice(0, current.cycleIndex).reduce((sum, cycle) => sum + cycle.rounds, 0) + current.cycleRound} из ${stage.cycles.reduce((sum, cycle) => sum + cycle.rounds, 0)}` : `Этап ${stageNumber}/6 • Круг ${current.cycleRound} из ${current.cycleRounds}`}
           </span>
           <div className="flex items-center gap-2">
             <span className="text-[12px] font-bold text-slate-900 dark:text-slate-100 tabular-nums">
@@ -599,7 +602,7 @@ export function BreathPracticeScreen({
         </h2>
 
         {/* Compact access keeps the phase animation unobstructed. */}
-        <div className="flex items-center gap-4 flex-wrap mt-1.5">
+        {!isCustom && <div className="flex items-center gap-4 flex-wrap mt-1.5">
           <button
           type="button"
           onClick={() => setIsTechniqueOpen((prev) => !prev)}
@@ -615,7 +618,7 @@ export function BreathPracticeScreen({
           )}
         </button>
           <BreathStageIllustration stage={stage} variant="button" />
-        </div>
+        </div>}
         {isTechniqueOpen && stage.technique && (
           <p className="mt-1.5 rounded-xl bg-white dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 px-3 py-2 text-[12px] font-medium text-slate-600 dark:text-slate-400 leading-relaxed shadow-sm">
             {stage.technique}
@@ -671,7 +674,7 @@ export function BreathPracticeScreen({
         </div>
 
         {/* Safety release during holds */}
-        {isHold && (
+        {isHold && !isCustom && (
           <button
             type="button"
             onClick={handleEarlyReleaseHold}
@@ -685,7 +688,7 @@ export function BreathPracticeScreen({
       {/* Bottom control bar */}
       <footer className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/70 dark:border-slate-800 px-3.5 max-[390px]:px-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-2 max-[390px]:gap-1">
-          <button
+          {!isCustom && <button
             type="button"
             onClick={handleGoBackStage}
             aria-label="Назад к этапу"
@@ -694,7 +697,7 @@ export function BreathPracticeScreen({
             <SkipBack className="w-4 h-4 shrink-0" strokeWidth={2.2} />
             <span className="max-[390px]:hidden">Назад к этапу</span>
             <span className="hidden max-[390px]:inline">Назад</span>
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -723,7 +726,7 @@ export function BreathPracticeScreen({
             )}
           </button>
 
-          <button
+          {!isCustom && <button
             type="button"
             onClick={handleSkipStage}
             aria-label="Пропустить этап"
@@ -732,7 +735,7 @@ export function BreathPracticeScreen({
             <span className="max-[390px]:hidden">Пропустить</span>
             <span className="hidden max-[390px]:inline">Далее</span>
             <SkipForward className="w-4 h-4 shrink-0" strokeWidth={2.2} />
-          </button>
+          </button>}
         </div>
       </footer>
     </div>

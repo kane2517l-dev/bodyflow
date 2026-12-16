@@ -127,6 +127,7 @@ export function playBreathPhaseBell(kind: BreathPhaseKind): void {
     inhale: 659.25, // E5 — rising
     'nadi-inhale-left': 587.33, // D5
     'nadi-inhale-right': 698.46, // F5
+    'hold-out': 493.88,
     'hold-in': 493.88, // B4 — suspended
     'nadi-hold-left': 523.25, // C5
     'nadi-hold-right': 554.37, // C#5

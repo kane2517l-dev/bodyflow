@@ -1,3 +1,7 @@
+import { CustomBreathSetup } from './components/CustomBreathSetup';
+import { CustomBreathConfig, buildCustomBreathStages } from './utils/customBreath';
+import { flattenBreathSession } from './utils/breathwork';
+import { getBreathPhaseVoice } from './utils/breathVoiceAudio';
 import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathVoiceGeneration } from './utils/breathVoiceAudio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
@@ -106,7 +110,7 @@ import {
 } from './utils/music';
 
 type AppScreen = 'home' | 'preview' | 'player' | 'finish' | 'safety-warning';
-type BreathStep = 'setup' | 'intro' | 'practice' | 'finish';
+type BreathStep = 'setup' | 'custom-setup' | 'intro' | 'practice' | 'finish';
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
@@ -191,6 +195,8 @@ export default function App() {
   const introMountedRef = useRef(false);
   const introTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingBreathTab, setPendingBreathTab] = useState<AppTab | null>(null);
+  const [customBreath, setCustomBreath] = useState<CustomBreathConfig | null>(null);
+  const [isCustomBreath, setIsCustomBreath] = useState(false);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
   const [isBreathVoice, setIsBreathVoice] = useState(loadBreathVoiceEnabled);
   const [isBreathSound, setIsBreathSound] = useState(true);
@@ -393,6 +399,19 @@ export default function App() {
 
   const breathStages = useMemo(() => buildBreathStages(breathPresetId), [breathPresetId]);
 
+  const customStages = useMemo(() => customBreath ? buildCustomBreathStages(customBreath) : [], [customBreath]);
+
+  const handleStartCustomBreath = (config: CustomBreathConfig) => {
+    unlockBreathAudio();
+    stopBreathVoice();
+    const first = flattenBreathSession(buildCustomBreathStages(config))[0];
+    if (isBreathVoice && first) playBreathVoiceSequence([getBreathPhaseVoice(first, true)]);
+    setCustomBreath(config);
+    setIsCustomBreath(true);
+    setBreathKey(prev => prev + 1);
+    setBreathStep('practice');
+  };
+
   const handleChangeBreathVoice = (enabled: boolean) => {
     if (!enabled) stopBreathVoice();
     setIsBreathVoice(enabled);
@@ -413,6 +432,7 @@ export default function App() {
   };
 
   const handleStartBreath = () => {
+    setIsCustomBreath(false);
     unlockBreathAudio();
     cancelIntro();
     introActiveRef.current = true;
@@ -806,7 +826,11 @@ export default function App() {
                         onChangeSound={setIsBreathSound}
                         onChangeVibration={setIsBreathVibration}
                         onStart={handleStartBreath}
+                        onCustomRhythm={() => setBreathStep('custom-setup')}
                       />
+                    )}
+                    {breathStep === 'custom-setup' && (
+                      <CustomBreathSetup initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onStart={handleStartCustomBreath} />
                     )}
                     {breathStep === 'intro' && (
                       <BreathIntroScreen onSkip={finishIntro} onExit={() => { cancelIntro(); setBreathStep('setup'); }} />
@@ -815,7 +839,8 @@ export default function App() {
                       <BreathPracticeScreen
                         key={breathKey}
                         presetId={breathPresetId}
-                        stages={breathStages}
+                        stages={isCustomBreath ? customStages : breathStages}
+                        isCustom={isCustomBreath}
                         isVoiceEnabled={isBreathVoice}
                         onChangeVoice={handleChangeBreathVoice}
                         isSoundEnabled={isBreathSound}
@@ -825,14 +850,15 @@ export default function App() {
                           setBreathSummary(summary);
                           setBreathStep('finish');
                         }}
-                        onExit={() => setBreathStep('setup')}
+                        onExit={() => setBreathStep(isCustomBreath ? 'custom-setup' : 'setup')}
                       />
                     )}
                     {breathStep === 'finish' && breathSummary && (
                       <BreathFinishScreen
                         summary={breathSummary}
+                        isCustom={isCustomBreath}
                         isVoiceEnabled={isBreathVoice}
-                        onRepeat={handleStartBreath}
+                        onRepeat={() => { if (isCustomBreath && customBreath) handleStartCustomBreath(customBreath); else handleStartBreath(); }}
                         onGoHome={() => {
                           stopBreathVoice();
                           setActiveTab('sos');
