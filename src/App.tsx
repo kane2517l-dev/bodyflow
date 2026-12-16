@@ -5,14 +5,12 @@ import { getBreathPhaseVoice } from './utils/breathVoiceAudio';
 import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathVoiceGeneration } from './utils/breathVoiceAudio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { ArrowDown } from 'lucide-react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
 import { BreathIntroScreen } from './components/BreathIntroScreen';
 import { BreathFinishScreen, BreathSummary } from './components/BreathFinishScreen';
 import { BreathPracticeScreen } from './components/BreathPracticeScreen';
 import { BreathSetupScreen } from './components/BreathSetupScreen';
 import { BodyMap } from './components/BodyMap';
-import { DailyTipModal } from './components/DailyMotivation';
 import { FavoriteWorkoutsSection } from './components/FavoriteWorkoutsSection';
 import { Header } from './components/Header';
 import { HistorySheet, HistorySheetTab } from './components/HistorySheet';
@@ -135,7 +133,6 @@ export default function App() {
   const [isAvatarEvolutionOpen, setIsAvatarEvolutionOpen] =
     useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
-  const [isDailyTipOpen, setIsDailyTipOpen] = useState<boolean>(false);
   const [userPhoto, setUserPhoto] = useState<string | null>(() =>
     loadUserPhoto()
   );
@@ -147,8 +144,6 @@ export default function App() {
   );
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const quickScenariosRef = useRef<HTMLDivElement | null>(null);
-  const quickScenariosHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
   >({});
@@ -236,75 +231,6 @@ export default function App() {
     () => getMusicTrackById(selectedMusicTrackId),
     [selectedMusicTrackId]
   );
-
-  const isAnyOverlayOpen =
-    isSheetOpen ||
-    isHistoryOpen ||
-    isSettingsOpen ||
-    isAvatarEvolutionOpen ||
-    isSafetyModalOpen ||
-    isDailyTipOpen ||
-    pendingBreathTab !== null;
-
-  useEffect(() => {
-    if (screen !== 'home') {
-      setShowScrollHint(false);
-      return;
-    }
-
-    const targetEl =
-      quickScenariosHeadingRef.current ?? quickScenariosRef.current;
-    if (!targetEl) {
-      setShowScrollHint(false);
-      return;
-    }
-
-    const computeShouldShow = (
-      isIntersecting: boolean,
-      top: number
-    ): boolean => {
-      if (isIntersecting) return false;
-      return top >= window.innerHeight;
-    };
-
-    const initialRect = targetEl.getBoundingClientRect();
-    const initiallyInView =
-      initialRect.top < window.innerHeight && initialRect.bottom > 0;
-    setShowScrollHint(computeShouldShow(initiallyInView, initialRect.top));
-
-    if (typeof IntersectionObserver !== 'undefined') {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[0];
-          if (!entry) return;
-          setShowScrollHint(
-            computeShouldShow(entry.isIntersecting, entry.boundingClientRect.top)
-          );
-        },
-        {
-          root: null,
-          threshold: 0,
-          rootMargin: '0px',
-        }
-      );
-
-      observer.observe(targetEl);
-      return () => observer.disconnect();
-    }
-
-    const updateFallback = () => {
-      const rect = targetEl.getBoundingClientRect();
-      const inView = rect.top < window.innerHeight && rect.bottom > 0;
-      setShowScrollHint(computeShouldShow(inView, rect.top));
-    };
-
-    window.addEventListener('scroll', updateFallback, { passive: true });
-    window.addEventListener('resize', updateFallback);
-    return () => {
-      window.removeEventListener('scroll', updateFallback);
-      window.removeEventListener('resize', updateFallback);
-    };
-  }, [screen, favorites.length]);
 
   const handleScrollToQuickScenarios = () => {
     quickScenariosRef.current?.scrollIntoView({
@@ -880,7 +806,8 @@ export default function App() {
                     onChangeSide={setSide}
                     onSelectZone={handleSelectZone}
                     onOpenZoneExercises={handleQuickOpenZoneExercises}
-                    onOpenDailyTip={() => setIsDailyTipOpen(true)}
+                    onResetSelection={() => { setSelectedZone(null); setActiveScenario(null); setIsSheetOpen(false); }}
+                    onOpenQuickScenarios={handleScrollToQuickScenarios}
                   />
                 </div>
 
@@ -888,7 +815,6 @@ export default function App() {
                   <QuickScenarios
                     activeScenarioId={activeScenario?.id ?? null}
                     onSelectScenario={handleSelectScenario}
-                    headingRef={quickScenariosHeadingRef}
                   />
                 </div>
 
@@ -901,23 +827,6 @@ export default function App() {
                 )}
               </main>
 
-              <button
-                type="button"
-                onClick={handleScrollToQuickScenarios}
-                aria-hidden={!showScrollHint || isAnyOverlayOpen}
-                tabIndex={showScrollHint && !isAnyOverlayOpen ? 0 : -1}
-                className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border border-orange-100 dark:border-orange-500/30 shadow-lg shadow-slate-200/60 dark:shadow-black/40 rounded-full px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-                  showScrollHint && !isAnyOverlayOpen
-                    ? 'opacity-100 pointer-events-auto'
-                    : 'opacity-0 pointer-events-none'
-                }`}
-              >
-                <span>Быстрые сценарии</span>
-                <ArrowDown
-                  className="w-3.5 h-3.5 text-orange-500 animate-bounce shrink-0"
-                  strokeWidth={2.4}
-                />
-              </button>
             </div>
           )}
 
@@ -1061,12 +970,6 @@ export default function App() {
             saveUserName(nextName);
           }}
           onClose={() => setIsAvatarEvolutionOpen(false)}
-        />
-
-        {/* On-Demand Daily Tip Modal */}
-        <DailyTipModal
-          isOpen={isDailyTipOpen}
-          onClose={() => setIsDailyTipOpen(false)}
         />
 
         {/* Settings & Theme Bottom Sheet */}

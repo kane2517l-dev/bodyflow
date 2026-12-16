@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Lightbulb } from 'lucide-react';
+import { ArrowDown, ArrowRight, RotateCcw } from 'lucide-react';
 import {
   BACK_ZONES,
   BodySide,
@@ -19,7 +19,8 @@ interface BodyMapProps {
   onChangeSide: (side: BodySide) => void;
   onSelectZone: (zone: BodyZone) => void;
   onOpenZoneExercises?: (zone: BodyZone) => void;
-  onOpenDailyTip?: () => void;
+  onResetSelection: () => void;
+  onOpenQuickScenarios: () => void;
 }
 
 interface ZoneSvgSpec {
@@ -338,7 +339,8 @@ export function BodyMap({
   onChangeSide,
   onSelectZone,
   onOpenZoneExercises,
-  onOpenDailyTip,
+  onResetSelection,
+  onOpenQuickScenarios,
 }: BodyMapProps) {
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null);
   const [pressedZoneId, setPressedZoneId] = useState<string | null>(null);
@@ -795,18 +797,21 @@ export function BodyMap({
           </motion.div>
         </AnimatePresence>
 
-        {/* On-demand "Совет дня" button in bottom-right corner of the body map card */}
-        {onOpenDailyTip && (
-          <button
-            type="button"
-            onClick={onOpenDailyTip}
-            aria-label="Совет дня"
-            title="Совет дня"
-            className="absolute bottom-0 right-0.5 w-10 h-10 rounded-full bg-orange-50/90 dark:bg-orange-500/15 hover:bg-orange-100 dark:hover:bg-orange-500/25 border border-orange-200/80 dark:border-orange-500/35 text-orange-500 dark:text-orange-400 shadow-sm flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-          >
-            <Lightbulb className="w-[18px] h-[18px]" strokeWidth={2.2} />
+      </div>
+
+      {/* A separate footer keeps both actions below the feet and zone labels. */}
+      <div className="relative mt-1">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 inset-y-0 rounded-b-2xl bg-gradient-to-t from-slate-100/80 via-white/70 to-transparent dark:from-slate-900/70 dark:via-slate-800/80 dark:to-transparent" />
+        <div className={`relative grid items-center gap-2 ${selectedZoneId ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'}`}>
+          <button type="button" onClick={onOpenQuickScenarios} className="justify-self-center min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-200/80 bg-white/90 px-3 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-orange-50 dark:border-orange-400/25 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+            Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
           </button>
-        )}
+          {selectedZoneId && (
+            <button type="button" onClick={() => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); }} aria-label="Сбросить выбор зон" className="min-h-11 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" /> Сбросить
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
