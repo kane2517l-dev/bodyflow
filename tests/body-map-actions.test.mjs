@@ -24,12 +24,16 @@ test('map reset clears zone and scenario while the scroll chip targets quick sce
     assert.equal(root.root.findAllByProps({ 'aria-label': 'Сбросить выбор зон' }).length, 0);
     const chip = map().findAllByType('button').find(button => button.children.includes('Быстрые сценарии '));
     assert.ok(chip);
+    assert.match(chip.props.className, /min-h-11/);
+    assert.ok(map().findAllByType('div').some(node => node.props.className?.includes('h-[min(46dvh,420px)]')));
     await act(async () => chip.props.onClick());
     assert.deepEqual(scrollArgs, { behavior: 'smooth', block: 'start' });
     assert.ok(map().findAllByType('div').some(node => node.props.className?.includes('pointer-events-none') && node.props.className.includes('bg-gradient-to-t') && node.props.className.includes('dark:from-slate-900')));
     const zone = map().findAllByProps({ 'aria-label': 'Выбрать зону: Шея' }).find(node => node.type === 'button');
     await act(async () => zone.props.onClick());
     assert.notEqual(map().props.selectedZoneId, null);
+    const reset = map().findByProps({ 'aria-label': 'Сбросить выбор зон' });
+    assert.ok(reset.parent.findAllByType('p').some(node => node.children.includes('Выбранная зона')));
     await act(async () => root.root.findByProps({ 'aria-label': 'Закрыть панель выбора' }).props.onClick());
     await act(async () => root.root.findByProps({ 'aria-label': 'Сбросить выбор зон' }).props.onClick());
     assert.equal(map().props.selectedZoneId, null);

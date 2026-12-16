@@ -379,11 +379,11 @@ export function BodyMap({
   return (
     <section
       aria-label="Интерактивная карта тела"
-      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-2.5 pt-3 pb-2.5 sm:px-3.5 sm:pt-3.5 sm:pb-3 transition-colors"
+      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-2.5 pt-2 pb-3 sm:px-3.5 sm:pt-3.5 sm:pb-3 transition-colors"
     >
       {/* Top bar inside card: guidance / active zone + Front/Back switcher */}
-      <div className="flex items-center justify-between gap-2 mb-1 px-0.5">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-0.5 sm:mb-1 px-0.5">
+        <div className="min-w-0 flex-1">
           <p className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500 leading-none mb-0.5 tabular-nums">
             {activeZone
               ? activeZoneCount > 0
@@ -428,6 +428,12 @@ export function BodyMap({
           )}
         </div>
 
+        {selectedZoneId && (
+          <button type="button" onClick={() => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); }} aria-label="Сбросить выбор зон" className="min-h-10 inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" /> Сбросить
+          </button>
+        )}
+        <div className={selectedZoneId ? 'w-full flex justify-end sm:w-auto' : 'shrink-0'}>
         <div
           role="group"
           aria-label="Сторона тела"
@@ -458,6 +464,7 @@ export function BodyMap({
             Сзади
           </button>
         </div>
+        </div>
       </div>
 
       {/* Interactive 2D SVG Canvas */}
@@ -471,10 +478,10 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <div className="relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] aspect-[328/462] select-none">
+            <div className="relative w-full max-w-[298px] min-[390px]:max-w-[309px] h-[min(46dvh,420px)] sm:h-auto sm:max-w-[341px] sm:aspect-[328/462] select-none">
               <svg
                 viewBox="16 6 328 462"
-                className="w-full h-full block overflow-visible"
+                className="w-auto max-w-full h-full block mx-auto overflow-visible"
                 role="img"
                 aria-label={
                   side === 'front'
@@ -749,13 +756,10 @@ export function BodyMap({
                       onPointerCancel={() => setPressedZoneId(null)}
                       onClick={() => handleZoneTap(zone)}
                       className={`pointer-events-auto absolute -translate-y-1/2 flex flex-col justify-center rounded-lg px-1 py-1 cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
-                        isLeft ? 'items-end text-right' : 'items-start text-left'
+                        isLeft ? 'items-end text-right left-[-2px] right-[68%] sm:left-[-8px] sm:right-[75.5%]' : 'items-start text-left left-[68%] right-[-2px] sm:left-[75.5%] sm:right-[-8px]'
                       }`}
                       style={{
                         top: `${((spec.labelY - 6) / 462) * 100}%`,
-                        ...(isLeft
-                          ? { left: '-8px', right: '75.5%' }
-                          : { left: '75.5%', right: '-8px' }),
                         backgroundColor: isHighlighted
                           ? theme.hexSoftBg
                           : undefined,
@@ -799,18 +803,13 @@ export function BodyMap({
 
       </div>
 
-      {/* A separate footer keeps both actions below the feet and zone labels. */}
+      {/* Keep the scroll action clear of the feet and zone labels. */}
       <div className="relative mt-1">
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 inset-y-0 rounded-b-2xl bg-gradient-to-t from-slate-100/80 via-white/70 to-transparent dark:from-slate-900/70 dark:via-slate-800/80 dark:to-transparent" />
-        <div className={`relative grid items-center gap-2 ${selectedZoneId ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'}`}>
-          <button type="button" onClick={onOpenQuickScenarios} className="justify-self-center min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-200/80 bg-white/90 px-3 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-orange-50 dark:border-orange-400/25 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+        <div className="relative flex items-center justify-center">
+          <button type="button" onClick={onOpenQuickScenarios} className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-200/80 bg-white/90 px-3 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-orange-50 dark:border-orange-400/25 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
             Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />
           </button>
-          {selectedZoneId && (
-            <button type="button" onClick={() => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); }} aria-label="Сбросить выбор зон" className="min-h-11 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
-              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" /> Сбросить
-            </button>
-          )}
         </div>
       </div>
     </section>
