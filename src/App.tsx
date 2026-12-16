@@ -830,7 +830,7 @@ export default function App() {
                       />
                     )}
                     {breathStep === 'custom-setup' && (
-                      <CustomBreathSetup initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onStart={handleStartCustomBreath} />
+                      <CustomBreathSetup initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onClose={() => applyModeChange('sos')} onStart={handleStartCustomBreath} />
                     )}
                     {breathStep === 'intro' && (
                       <BreathIntroScreen onSkip={finishIntro} onExit={() => { cancelIntro(); setBreathStep('setup'); }} />
