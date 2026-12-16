@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Plus, Minus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Minus, Trash2, X } from 'lucide-react';
 import { CustomBreathConfig, DEFAULT_CUSTOM_BREATH, cycleSeconds, isValidCustomBreath, loadCustomBreathPresets, saveCustomBreathPresets } from '../utils/customBreath';
 import { formatBreathTime } from '../utils/breathwork';
 
@@ -12,7 +12,7 @@ const fields: { key: NumericKey; label: string }[] = [
 const presets = [[5, 5, 5, 5], [4, 7, 8, 0], [10, 10, 10, 10]];
 const button = 'rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400';
 
-export function CustomBreathSetup({ initial, onBack, onStart }: { initial?: CustomBreathConfig; onBack: () => void; onStart: (config: CustomBreathConfig) => void }) {
+export function CustomBreathSetup({ initial, onBack, onClose, onStart }: { initial?: CustomBreathConfig; onBack: () => void; onClose: () => void; onStart: (config: CustomBreathConfig) => void }) {
   const [draft, setDraft] = useState<Draft>(initial ?? DEFAULT_CUSTOM_BREATH);
   const [saved, setSaved] = useState(loadCustomBreathPresets);
   const [message, setMessage] = useState('');
@@ -49,7 +49,14 @@ export function CustomBreathSetup({ initial, onBack, onStart }: { initial?: Cust
     <div className="fixed inset-0 z-30 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <div className="mx-auto flex h-[100dvh] w-full max-w-md flex-col bg-slate-50 dark:bg-slate-950 sm:border-x sm:border-slate-200 dark:sm:border-slate-800">
         <header className="shrink-0 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-          <button type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 rounded-lg"><ArrowLeft className="w-4 h-4" /> К дыхательному коктейлю</button>
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <button type="button" onClick={onBack} className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-orange-200/80 bg-orange-50/90 px-3 py-1.5 text-left text-sm font-medium leading-tight text-orange-800 transition-colors hover:bg-orange-100/90 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-100 dark:hover:bg-slate-700/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" /> К дыхательному коктейлю
+            </button>
+            <button type="button" onClick={onClose} aria-label="Закрыть и вернуться на главный экран" title="Закрыть" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-stone-100 text-stone-800 transition-colors hover:bg-stone-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
           <h1 className="text-xl font-extrabold leading-tight">Свой ритм</h1>
           <p className="mt-1 text-xs leading-snug text-slate-600 dark:text-slate-400">Дышите комфортно, не задерживайте дыхание через силу. При дискомфорте остановитесь.</p>
         </header>

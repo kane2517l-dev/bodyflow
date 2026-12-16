@@ -168,3 +168,23 @@ test('builder keeps the start action visible and shows a non-interactive fade on
     delete globalThis.localStorage; delete globalThis.window;
   }
 });
+
+test('builder navigation separates returning to the cocktail and closing to home', async () => {
+  let back = 0; let close = 0; let root;
+  try {
+    await act(async () => { root = create(React.createElement(CustomBreathSetup, { onBack: () => back++, onClose: () => close++, onStart() {} })); });
+    const closeButton = root.root.findByProps({ 'aria-label': 'Закрыть и вернуться на главный экран' });
+    assert.equal(closeButton.props.title, 'Закрыть');
+    assert.match(closeButton.props.className, /h-11 w-11/);
+    const backButton = root.root.findAllByType('button').find(button => button.children.includes(' К дыхательному коктейлю'));
+    assert.ok(backButton);
+    assert.match(backButton.props.className, /bg-orange-50/);
+    assert.match(backButton.props.className, /dark:text-slate-100/);
+    await act(async () => backButton.props.onClick());
+    assert.equal(back, 1);
+    assert.equal(close, 0);
+    await act(async () => closeButton.props.onClick());
+    assert.equal(back, 1);
+    assert.equal(close, 1);
+  } finally { if (root) await act(async () => root.unmount()); }
+});
