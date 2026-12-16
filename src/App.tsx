@@ -1,3 +1,4 @@
+import { OnboardingSheet, hasSeenOnboarding, markOnboardingSeen } from './components/OnboardingSheet';
 import { CustomBreathSetup } from './components/CustomBreathSetup';
 import { CustomBreathConfig, buildCustomBreathStages } from './utils/customBreath';
 import { flattenBreathSession } from './utils/breathwork';
@@ -133,6 +134,7 @@ export default function App() {
   const [isAvatarEvolutionOpen, setIsAvatarEvolutionOpen] =
     useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => !hasSeenOnboarding());
   const [userPhoto, setUserPhoto] = useState<string | null>(() =>
     loadUserPhoto()
   );
@@ -732,6 +734,7 @@ export default function App() {
                 onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
                 onOpenProgress={() => openHistorySheet('history')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenHelp={() => setIsOnboardingOpen(true)}
               />
 
               <main className="flex-1 flex flex-col gap-2.5 sm:gap-3.5 pt-2.5 sm:pt-3 pb-8 sm:pb-6">
@@ -896,6 +899,7 @@ export default function App() {
                 onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
                 onOpenProgress={() => openHistorySheet('history')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenHelp={() => setIsOnboardingOpen(true)}
               />
               <SafetyWarningScreen onReturnHome={handleReturnHome} />
             </div>
@@ -971,6 +975,8 @@ export default function App() {
           }}
           onClose={() => setIsAvatarEvolutionOpen(false)}
         />
+
+        {isOnboardingOpen && <OnboardingSheet onClose={() => { markOnboardingSeen(); setIsOnboardingOpen(false); }} />}
 
         {/* Settings & Theme Bottom Sheet */}
         <SettingsSheet
