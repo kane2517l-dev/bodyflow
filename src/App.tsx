@@ -135,6 +135,8 @@ export default function App() {
     useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => !hasSeenOnboarding());
+  const [onboardingStep, setOnboardingStep] = useState(0);
+  const openOnboarding = () => { setOnboardingStep(0); setScreen('home'); setIsOnboardingOpen(true); };
   const [userPhoto, setUserPhoto] = useState<string | null>(() =>
     loadUserPhoto()
   );
@@ -734,7 +736,7 @@ export default function App() {
                 onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
                 onOpenProgress={() => openHistorySheet('history')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
-                onOpenHelp={() => setIsOnboardingOpen(true)}
+                onOpenHelp={openOnboarding}
               />
 
               <main className="flex-1 flex flex-col gap-2.5 sm:gap-3.5 pt-2.5 sm:pt-3 pb-8 sm:pb-6">
@@ -742,8 +744,8 @@ export default function App() {
                   <ModeTabs mode={activeTab} onChange={handleModeChange} />
                 </div>
 
-                {activeTab === 'breath' ? (
-                  <div className="flex-1 flex flex-col">
+                {activeTab === 'breath' && (
+                  <div className={isOnboardingOpen ? 'hidden' : 'flex-1 flex flex-col'}>
                     {breathStep === 'setup' && (
                       <BreathSetupScreen
                         presetId={breathPresetId}
@@ -797,12 +799,14 @@ export default function App() {
                       />
                     )}
                   </div>
-                ) : (
+                )}
+                {(activeTab !== 'breath' || isOnboardingOpen) && (
                 <>
 
                 <div className="px-4">
                   <BodyMap
                     mode={mode}
+                    tourStep={isOnboardingOpen ? onboardingStep : null}
                     side={side}
                     selectedZoneId={selectedZone?.id ?? null}
                     zoneWorkoutCounts={zoneWorkoutCounts}
@@ -899,7 +903,7 @@ export default function App() {
                 onOpenProfile={() => setIsAvatarEvolutionOpen(true)}
                 onOpenProgress={() => openHistorySheet('history')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
-                onOpenHelp={() => setIsOnboardingOpen(true)}
+                onOpenHelp={openOnboarding}
               />
               <SafetyWarningScreen onReturnHome={handleReturnHome} />
             </div>
@@ -976,7 +980,7 @@ export default function App() {
           onClose={() => setIsAvatarEvolutionOpen(false)}
         />
 
-        {isOnboardingOpen && <OnboardingSheet onClose={() => { markOnboardingSeen(); setIsOnboardingOpen(false); }} />}
+        {isOnboardingOpen && <OnboardingSheet step={onboardingStep} onStepChange={setOnboardingStep} onClose={() => { markOnboardingSeen(); setIsOnboardingOpen(false); }} />}
 
         {/* Settings & Theme Bottom Sheet */}
         <SettingsSheet
