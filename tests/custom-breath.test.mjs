@@ -55,6 +55,8 @@ test('builder supports presets, direct input, modes, and blocks an empty cycle',
     assert.match(JSON.stringify(root.toJSON()), /03:10/);
     await act(async () => button('Сохранить').props.onClick());
     assert.equal(loadCustomBreathPresets()[0].holdOut, 0);
+    await act(async () => root.root.findByProps({ 'aria-label': 'Удалить пресет 1' }).props.onClick());
+    assert.deepEqual(loadCustomBreathPresets(), []);
     for (const label of ['Вдох, сек', 'Задержка после вдоха, сек', 'Выдох, сек', 'Задержка после выдоха, сек']) {
       await act(async () => root.root.findByProps({ 'aria-label': label }).props.onChange({ target: { value: '0' } }));
     }
@@ -128,4 +130,35 @@ test('custom rhythm entry is a compact themed chip and opens its constructor', a
     await act(async () => chip.props.onClick());
     assert.equal(opened, true);
   } finally { if (root) await act(async () => root.unmount()); }
+});
+
+
+test('builder keeps the start action visible and shows a non-interactive fade only when there is more content', async () => {
+  const map = new Map();
+  globalThis.localStorage = { getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) };
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const scrollNode = { scrollTop: 0, clientHeight: 200, scrollHeight: 500 };
+  let root;
+  try {
+    await act(async () => {
+      root = create(React.createElement(CustomBreathSetup, { onBack() {}, onStart() {} }), {
+        createNodeMock: element => element.props.role === 'region' ? scrollNode : {},
+      });
+    });
+    const region = root.root.findByProps({ role: 'region' });
+    assert.match(region.props.className, /overflow-y-auto/);
+    const footer = root.root.findByType('footer');
+    assert.match(footer.props.className, /sticky bottom-0/);
+    assert.match(footer.props.className, /dark:bg-slate-900/);
+    const fade = () => root.root.findAllByType('div').find(node => node.props.className?.includes('pointer-events-none'));
+    assert.match(fade().props.className, /opacity-100/);
+    assert.match(fade().props.className, /dark:from-slate-950/);
+    scrollNode.scrollTop = 300;
+    await act(async () => region.props.onScroll());
+    assert.match(fade().props.className, /opacity-0/);
+    assert.ok(root.root.findAllByType('button').some(button => button.children.includes('Начать свой ритм')));
+  } finally {
+    if (root) await act(async () => root.unmount());
+    delete globalThis.localStorage; delete globalThis.window;
+  }
 });
