@@ -108,3 +108,24 @@ test('a truncated final cycle completes without counting an extra round', async 
     stopBreathVoice(); delete globalThis.window; delete globalThis.document;
   }
 });
+
+test('custom rhythm entry is a compact themed chip and opens its constructor', async () => {
+  const { BreathSetupScreen } = await import('../src/components/BreathSetupScreen.tsx');
+  let opened = false;
+  let root;
+  try {
+    await act(async () => { root = create(React.createElement(BreathSetupScreen, {
+      presetId: 10, isVoiceEnabled: true, isSoundEnabled: true, isVibrationEnabled: true,
+      onChangePreset() {}, onChangeVoice() {}, onChangeSound() {}, onChangeVibration() {}, onStart() {},
+      onCustomRhythm: () => { opened = true; },
+    })); });
+    const chip = root.root.findAllByType('button').find(button => button.children.includes('Свой ритм'));
+    assert.ok(chip);
+    assert.match(chip.props.className, /self-start/);
+    assert.match(chip.props.className, /bg-rose-600/);
+    assert.match(chip.props.className, /dark:hover:bg-rose-500/);
+    assert.doesNotMatch(chip.props.className, /\bw-full\b/);
+    await act(async () => chip.props.onClick());
+    assert.equal(opened, true);
+  } finally { if (root) await act(async () => root.unmount()); }
+});
