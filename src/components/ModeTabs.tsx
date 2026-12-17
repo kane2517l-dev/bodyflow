@@ -1,5 +1,5 @@
 import { Activity, Dumbbell, Sparkles, Wind } from 'lucide-react';
-import { MODE_THEMES, WorkoutMode } from '../types/workout';
+import { WorkoutMode } from '../types/workout';
 
 export type AppTab = WorkoutMode | 'breath';
 
@@ -30,7 +30,6 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
     >
       {MODE_ORDER.map((modeId) => {
         const { label, Icon } = TAB_META[modeId];
-        const isBreath = modeId === 'breath';
         const isActive = mode === modeId;
 
         return (

@@ -6,8 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
 import { Pause, Play, ChevronDown, ChevronUp, Info, SkipBack, SkipForward, X } from 'lucide-react';
 import {
-  BreathFlatPhase,
-  BreathPresetId,
   BreathStage,
   flattenBreathSession,
   formatBreathTime,
@@ -27,7 +25,6 @@ import {
 } from '../utils/breathSound';
 
 interface BreathPracticeScreenProps {
-  presetId: BreathPresetId;
   isCustom?: boolean;
   stages: BreathStage[];
   isVoiceEnabled: boolean;
@@ -73,7 +70,6 @@ const PHASE_COLORS: Record<string, string> = {
 const HOLD_ACCENT = '#F97316';
 
 export function BreathPracticeScreen({
-  presetId,
   isCustom = false,
   stages,
   isVoiceEnabled,
@@ -478,7 +474,6 @@ export function BreathPracticeScreen({
 
   // Collapse technique hint when moving to another stage
   const stageKey = current?.stage.kind;
-  const techniqueForStage = stage?.technique;
   useEffect(() => {
     setIsTechniqueOpen(false);
   }, [stageKey]);
