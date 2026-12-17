@@ -5,7 +5,7 @@ import { create } from 'react-test-renderer';
 import { EXERCISES } from '../src/data/exercises.ts';
 import { QUICK_SCENARIOS } from '../src/types/workout.ts';
 import { togglePosition, matchesPosition, loadPositionFilter, savePositionFilter } from '../src/utils/positionFilter.ts';
-import { generateWorkout, workoutForPositions, replaceExerciseAtIndex } from '../src/utils/workoutGenerator.ts';
+import { generateWorkout, workoutForPositions, replaceExerciseAtIndex, getSupportZone } from '../src/utils/workoutGenerator.ts';
 import { WorkoutPreview } from '../src/components/WorkoutPreview.tsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,11 +43,11 @@ test('filtered sets, replacement, exhausted pools and curated scenarios respect 
     const original = make(mode);
     for (const positions of [['seated'], ['standing'], ['lying'], ['seated', 'standing']]) {
       const filtered = workoutForPositions(original, positions, [], () => 0.5);
-      assert.ok(filtered.items.every(({ exercise }) => matchesPosition(exercise, positions) && exercise.zone.includes('neck') && exercise.mode === mode));
+      assert.ok(filtered.items.every(({ exercise }) => matchesPosition(exercise, positions) && (exercise.zone.includes('neck') || getSupportZone(filtered, exercise)) && exercise.mode === mode));
       assert.ok(filtered.items.length <= original.items.length);
       if (filtered.items.length) {
         const replacement = replaceExerciseAtIndex(filtered, 0, [], positions);
-        if (replacement) assert.ok(replacement.items.every(({ exercise }) => matchesPosition(exercise, positions) && exercise.zone.includes('neck')));
+        if (replacement) assert.ok(replacement.items.every(({ exercise }) => matchesPosition(exercise, positions) && (exercise.zone.includes('neck') || getSupportZone(replacement, exercise))));
       }
       const again = workoutForPositions(original, positions, filtered.items.map(x => x.exercise.id), () => 0.5);
       assert.equal(again.items.length, filtered.items.length);

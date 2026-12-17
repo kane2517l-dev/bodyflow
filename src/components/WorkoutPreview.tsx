@@ -18,8 +18,8 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { EQUIPMENT_OPTIONS, MODE_THEMES, WorkoutMode } from '../types/workout';
-import { GeneratedWorkout } from '../utils/workoutGenerator';
+import { BodyZone, EQUIPMENT_OPTIONS, MODE_THEMES, WorkoutMode } from '../types/workout';
+import { GeneratedWorkout, getSupportZone } from '../utils/workoutGenerator';
 import { unlockAudio } from '../utils/sound';
 
 interface WorkoutPreviewProps {
@@ -27,6 +27,7 @@ interface WorkoutPreviewProps {
   positionFilter?: BodyPosition[];
   onPositionFilterChange?: (positions: BodyPosition[]) => void;
   isPositionPoolShort?: boolean;
+  onOpenSupportZone?: (zone: BodyZone) => void;
   isFavorite: boolean;
   onBack: () => void;
   onReplaceExercise: (index: number) => void;
@@ -62,6 +63,7 @@ export function WorkoutPreview({
   positionFilter = [],
   onPositionFilterChange,
   isPositionPoolShort = false,
+  onOpenSupportZone,
   isFavorite,
   onBack,
   onReplaceExercise,
@@ -78,6 +80,7 @@ export function WorkoutPreview({
     {}
   );
 
+  const supportZones = Array.from(new Map(workout.items.map(({ exercise }) => getSupportZone(workout, exercise)).filter((zone): zone is BodyZone => zone !== null).map(zone => [zone.id, zone])).values());
   const theme = MODE_THEMES[workout.mode];
   const accentStrong =
     workout.mode === 'sos'
@@ -247,7 +250,11 @@ export function WorkoutPreview({
               })}
             </div>
           </div>
-          {isPositionPoolShort && <p role="status" className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{workout.items.length ? 'Показали все доступные упражнения для выбранного положения.' : 'Для выбранного положения упражнений пока нет. Выберите другое положение.'}</p>}
+          {isPositionPoolShort && <p role="status" className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{workout.items.length ? 'Показали все доступные упражнения для выбранной зоны и смежных зон.' : 'Для выбранного положения упражнений пока нет. Выберите другое положение.'}</p>}
+          {supportZones.length > 0 && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-800">
+            <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200">Добавили упражнения из смежных зон, так как в выбранной зоне их немного.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">{supportZones.map(zone => <button key={zone.id} type="button" onClick={() => onOpenSupportZone?.(zone)} className="min-h-10 rounded-xl border border-orange-300 bg-white px-3 text-xs font-bold text-orange-800 hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-900 dark:text-orange-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{zone.name} →</button>)}</div>
+          </div>}
           <div className="flex items-center justify-between px-0.5">
             <h2 className="text-[14px] font-bold text-slate-800 dark:text-slate-200">
               Упражнения
@@ -259,7 +266,8 @@ export function WorkoutPreview({
 
           <div role="status" aria-live="polite" className="text-xs font-semibold text-slate-700 dark:text-slate-200">{rebuildNotice > 0 ? 'Подобрали новые упражнения для этой зоны' : ''}</div>
           <ol className="space-y-2.5">
-            {workout.items.map(({ exercise, isAdjacentSupport }, index) => {
+            {workout.items.map(({ exercise }, index) => {
+              const supportZone = getSupportZone(workout, exercise);
               const isExpanded = Boolean(expandedSlots[index]);
               const isSwapping = swappingIndex === index;
 
@@ -344,7 +352,7 @@ export function WorkoutPreview({
                               </>
                             )}
 
-                            {isAdjacentSupport && (
+                            {supportZone && (
                               <>
                                 <span
                                   aria-hidden="true"
@@ -353,7 +361,7 @@ export function WorkoutPreview({
                                   ·
                                 </span>
                                 <span className="text-slate-400 dark:text-slate-500 font-medium">
-                                  Смежная зона
+                                  Смежная зона: {supportZone.name}
                                 </span>
                               </>
                             )}

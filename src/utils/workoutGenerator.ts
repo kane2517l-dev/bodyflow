@@ -3,6 +3,7 @@ import { EXERCISES, Exercise, ExerciseEquipment, BodyPosition } from '../data/ex
 import {
   ALL_ZONES,
   BodySide,
+  BodyZone,
   EnergyLevel,
   EquipmentId,
   QuickScenario,
@@ -29,6 +30,7 @@ export interface GeneratedWorkout {
   isScenario: boolean;
   items: GeneratedExerciseItem[];
   estimatedTotalSec: number;
+  targetCount?: number;
 }
 
 /**
@@ -49,21 +51,33 @@ export function normalizeExerciseZone(zoneId: string): string {
   }
 }
 
-const ADJACENT_ZONES: Record<string, string[]> = {
-  neck: ['upper_back', 'shoulders', 'chest', 'lower_back'],
-  shoulders: ['upper_back', 'chest', 'neck', 'abs'],
-  chest: ['shoulders', 'upper_back', 'abs', 'neck'],
-  upper_back: ['shoulders', 'neck', 'lower_back', 'chest'],
-  abs: ['lower_back', 'hips', 'glutes', 'chest', 'upper_back'],
-  lower_back: ['glutes', 'hips', 'upper_back', 'hamstrings', 'abs'],
-  hips: ['glutes', 'lower_back', 'quads', 'hamstrings', 'abs'],
-  glutes: ['hips', 'hamstrings', 'lower_back', 'quads'],
-  quads: ['hips', 'knees', 'glutes', 'hamstrings', 'calves'],
-  hamstrings: ['glutes', 'lower_back', 'calves', 'hips', 'quads'],
-  knees: ['quads', 'hips', 'calves', 'hamstrings', 'feet'],
-  calves: ['feet', 'hamstrings', 'knees', 'quads'],
-  feet: ['calves', 'knees', 'hamstrings', 'hips'],
+export const ADJACENT_ZONES: Record<string, string[]> = {
+  neck: ['shoulders', 'upper_back'],
+  shoulders: ['neck', 'chest', 'upper_back'],
+  chest: ['shoulders', 'abs'],
+  upper_back: ['neck', 'shoulders', 'lower_back'],
+  abs: ['chest', 'hips', 'lower_back'],
+  lower_back: ['upper_back', 'hips', 'glutes', 'abs'],
+  hips: ['quads', 'glutes', 'lower_back', 'abs'],
+  glutes: ['hips', 'lower_back', 'hamstrings'],
+  quads: ['hips', 'knees'],
+  hamstrings: ['glutes', 'calves', 'hips'],
+  knees: ['quads', 'calves', 'feet'],
+  calves: ['knees', 'feet', 'hamstrings'],
+  feet: ['knees', 'calves'],
 };
+
+/** Return the real map zone represented by a support exercise, including its side. */
+export function getSupportZone(workout: GeneratedWorkout, exercise: Exercise): BodyZone | null {
+  if (workout.zoneId === 'full-body') return null;
+  const primary = normalizeExerciseZone(workout.zoneId);
+  if (exercise.zone.includes(primary)) return null;
+  const adjacent = (ADJACENT_ZONES[primary] ?? []).find(zone => exercise.zone.includes(zone));
+  if (!adjacent) return null;
+  const matches = ALL_ZONES.filter(zone => normalizeExerciseZone(zone.id) === adjacent);
+  return matches.find(zone => zone.side === workout.side) ?? matches[0] ?? null;
+}
+
 
 export function mapEquipmentToExercise(
   mode: WorkoutMode,
@@ -314,7 +328,7 @@ export function generateWorkout({
     0
   );
 
-  return {
+  return selectZoneWorkout({
     id: `${mode}-${zoneId}-${durationMinutes}-${resolvedEnergyLevel}-${variationSeed}`,
     title,
     zoneId,
@@ -327,7 +341,8 @@ export function generateWorkout({
     isScenario: Boolean(scenario),
     items,
     estimatedTotalSec,
-  };
+    targetCount,
+  }, [], [], () => 0.5);
 }
 
 export function replaceExerciseAtIndex(
@@ -360,8 +375,9 @@ export function replaceExerciseAtIndex(
   ): Exercise | undefined => {
     return modePool.find((ex) => {
       if (currentIds.has(ex.id) || !matchesPosition(ex, positions)) return false;
-      if (positions.length && workout.zoneId !== 'full-body' && !ex.zone.includes(canonicalZone)) return false;
-      if (positions.length && ex.equipment !== desiredEquipment && ex.equipment !== 'none') return false;
+      if (workout.zoneId !== 'full-body' && !ex.zone.includes(canonicalZone) && !adjacentZoneIds.some(zone => ex.zone.includes(zone))) return false;
+      if (workout.zoneId !== 'full-body' && workout.items[index].exercise.zone.includes(canonicalZone) && !ex.zone.includes(canonicalZone)) return false;
+      if (ex.equipment !== desiredEquipment && ex.equipment !== 'none') return false;
       if (preferUnseen && seenSet.has(ex.id)) return false;
       return predicate(ex);
     });
@@ -406,6 +422,7 @@ export function replaceExerciseAtIndex(
     }
 
     // Tier 5: Any unused exercise in the same mode with compatible equipment
+    if (workout.zoneId !== 'full-body') return null;
     const t5 = pickCandidate(
       (ex) => ex.equipment === desiredEquipment || ex.equipment === 'none',
       preferUnseen
@@ -420,7 +437,10 @@ export function replaceExerciseAtIndex(
   };
 
   // Prefer an unseen candidate first; if exhausted, allow cycling through non-current candidates
-  const replacement = searchTiers(true) ?? searchTiers(false);
+  const primary = workout.zoneId !== 'full-body'
+    ? pickCandidate(ex => ex.zone.includes(canonicalZone), true) ?? pickCandidate(ex => ex.zone.includes(canonicalZone), false)
+    : undefined;
+  const replacement = primary ? { exercise: primary, isAdjacentSupport: false } : searchTiers(true) ?? searchTiers(false);
   if (!replacement) return null;
 
   const adjustedReplacement: GeneratedExerciseItem = {
@@ -506,6 +526,7 @@ export function buildWorkoutFromFavorite(
 
 /** Rebuild each slot without changing the workout's settings or number of items. */
 export function rebuildWorkout(workout: GeneratedWorkout, previousIds: string[] = [], random = Math.random): GeneratedWorkout {
+  if (workout.zoneId !== 'full-body') return selectZoneWorkout(workout, [], [...previousIds, ...workout.items.map(item => item.exercise.id)], random);
   const currentIds = new Set(workout.items.map(item => item.exercise.id));
   const previous = new Set(previousIds);
   const used = new Set<string>();
@@ -560,6 +581,7 @@ export function saveRecentWorkoutIds(mode: WorkoutMode, context: string, ids: st
 
 /** Restrict to the requested zone (or the curated full-body routine's zones) and equipment. */
 export function workoutForPositions(template: GeneratedWorkout, positions: BodyPosition[], avoidIds: string[] = [], random = Math.random): GeneratedWorkout {
+  if (template.zoneId !== 'full-body') return selectZoneWorkout(template, positions, avoidIds, random);
   if (!positions.length) return template;
   const fullBody = template.zoneId === 'full-body';
   const zone = normalizeExerciseZone(template.zoneId);
@@ -579,5 +601,33 @@ export function workoutForPositions(template: GeneratedWorkout, positions: BodyP
     isAdjacentSupport: false,
   }));
   const estimatedTotalSec = items.reduce((sum, item, index) => sum + item.exercise.durationSec + (index < items.length - 1 ? item.exercise.restSec : 0), 0);
+  return { ...template, items, estimatedTotalSec };
+}
+
+/** Select from the target first, then only known adjacent zones; never relax position/equipment. */
+export function selectZoneWorkout(template: GeneratedWorkout, positions: BodyPosition[] = [], avoidIds: string[] = [], random = Math.random): GeneratedWorkout {
+  const zone = normalizeExerciseZone(template.zoneId);
+  const neighbors = ADJACENT_ZONES[zone] ?? [];
+  const equipment = mapEquipmentToExercise(template.mode, template.equipment);
+  const avoided = new Set(avoidIds);
+  const pool = EXERCISES.filter(ex => ex.mode === template.mode && matchesPosition(ex, positions) && (ex.equipment === equipment || ex.equipment === 'none'));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const rank = (ex: Exercise) => ex.zone.includes(zone) ? 0 : 1 + neighbors.findIndex(z => ex.zone.includes(z));
+  const candidates = pool.filter(ex => ex.zone.includes(zone) || neighbors.some(z => ex.zone.includes(z)));
+  // Target-zone membership always beats novelty; then prefer unseen within each tier.
+  candidates.sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    return (ra === 0 ? 0 : 1) - (rb === 0 ? 0 : 1) ||
+      Number(avoided.has(a.id)) - Number(avoided.has(b.id)) || ra - rb ||
+      Number(a.equipment !== equipment) - Number(b.equipment !== equipment);
+  });
+  const items = candidates.slice(0, template.targetCount ?? template.items.length).map(exercise => ({
+    exercise: applyEnergyLevelToExercise(exercise, template.mode, template.energyLevel),
+    isAdjacentSupport: !exercise.zone.includes(zone),
+  }));
+  const estimatedTotalSec = items.reduce((sum, item, i) => sum + item.exercise.durationSec + (i < items.length - 1 ? item.exercise.restSec : 0), 0);
   return { ...template, items, estimatedTotalSec };
 }
