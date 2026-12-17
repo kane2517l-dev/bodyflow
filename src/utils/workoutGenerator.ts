@@ -583,23 +583,35 @@ export function saveRecentWorkoutIds(mode: WorkoutMode, context: string, ids: st
 export function workoutForPositions(template: GeneratedWorkout, positions: BodyPosition[], avoidIds: string[] = [], random = Math.random): GeneratedWorkout {
   if (template.zoneId !== 'full-body') return selectZoneWorkout(template, positions, avoidIds, random);
   if (!positions.length) return template;
-  const fullBody = template.zoneId === 'full-body';
-  const zone = normalizeExerciseZone(template.zoneId);
-  const fullBodyZones = new Set(template.items.flatMap(item => item.exercise.zone));
   const equipment = mapEquipmentToExercise(template.mode, template.equipment);
   const avoid = new Set(avoidIds);
-  const candidates = EXERCISES.filter(ex => matchesPosition(ex, positions) &&
-    (fullBody ? (ex.mode === 'sos' || ex.mode === 'stretch') && ex.zone.some(z => fullBodyZones.has(z)) : ex.mode === template.mode && ex.zone.includes(zone)) &&
-    (ex.equipment === equipment || ex.equipment === 'none'));
-  for (let i = candidates.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-  }
-  candidates.sort((a, b) => Number(avoid.has(a.id)) - Number(avoid.has(b.id)) || Number(a.equipment !== equipment) - Number(b.equipment !== equipment));
-  const items = candidates.slice(0, template.items.length).map(exercise => ({
-    exercise: applyEnergyLevelToExercise(exercise, fullBody ? exercise.mode : template.mode, template.energyLevel),
-    isAdjacentSupport: false,
-  }));
+  // Match each original slot by its own area and mode, preserving top-to-bottom order.
+  const candidates = template.items.map(({ exercise: slot }) => {
+    const pool = EXERCISES.filter(ex => ex.mode === slot.mode && ex.zone.includes(slot.zone[0]) &&
+      matchesPosition(ex, positions) && (ex.equipment === equipment || ex.equipment === 'none'));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.sort((a, b) => Number(avoid.has(a.id)) - Number(avoid.has(b.id)) || Number(b.id === slot.id) - Number(a.id === slot.id));
+  });
+  // Maximum matching avoids a flexible early slot consuming the only option for a later slot.
+  const assigned = new Map<string, number>();
+  const select = (slot: number, seen: Set<string>): boolean => {
+    for (const ex of candidates[slot]) {
+      if (seen.has(ex.id)) continue;
+      seen.add(ex.id);
+      const previous = assigned.get(ex.id);
+      if (previous === undefined || select(previous, seen)) { assigned.set(ex.id, slot); return true; }
+    }
+    return false;
+  };
+  for (let slot = 0; slot < candidates.length; slot++) select(slot, new Set());
+  const slots = new Map(Array.from(assigned, ([id, slot]) => [slot, id]));
+  const items = template.items.flatMap((_, slot) => {
+    const exercise = candidates[slot].find(ex => ex.id === slots.get(slot));
+    return exercise ? [{ exercise: applyEnergyLevelToExercise(exercise, exercise.mode, template.energyLevel), isAdjacentSupport: false }] : [];
+  });
   const estimatedTotalSec = items.reduce((sum, item, index) => sum + item.exercise.durationSec + (index < items.length - 1 ? item.exercise.restSec : 0), 0);
   return { ...template, items, estimatedTotalSec };
 }

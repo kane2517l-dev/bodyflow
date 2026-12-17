@@ -50,7 +50,7 @@ export function ModeTabs({ mode, onChange }: ModeTabsProps) {
               className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#F97316]' : ''}`}
               strokeWidth={2.2}
             />
-            <span className="w-full truncate px-0.5">{label}</span>
+            <span className="w-full break-words px-0.5">{label}</span>
           </button>
         );
       })}

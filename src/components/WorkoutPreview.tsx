@@ -19,7 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { BodyZone, EQUIPMENT_OPTIONS, MODE_THEMES, WorkoutMode } from '../types/workout';
-import { GeneratedWorkout, getSupportZone } from '../utils/workoutGenerator';
+import { GeneratedWorkout, getSupportZone, replaceExerciseAtIndex } from '../utils/workoutGenerator';
 import { unlockAudio } from '../utils/sound';
 
 interface WorkoutPreviewProps {
@@ -31,7 +31,7 @@ interface WorkoutPreviewProps {
   isFavorite: boolean;
   onBack: () => void;
   onReplaceExercise: (index: number) => void;
-  onRebuildWorkout: () => void;
+  onRebuildWorkout: () => boolean | void;
   onToggleFavorite: () => void;
   onStartWorkout: () => void;
 }
@@ -74,7 +74,7 @@ export function WorkoutPreview({
   const [expandedSlots, setExpandedSlots] = useState<Record<number, boolean>>(
     {}
   );
-  const [rebuildNotice, setRebuildNotice] = useState(0);
+  const [rebuildNotice, setRebuildNotice] = useState<{ message: string; count: number } | null>(null);
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>(
     {}
@@ -107,7 +107,7 @@ export function WorkoutPreview({
 
   useEffect(() => {
     if (!rebuildNotice) return;
-    const timer = window.setTimeout(() => setRebuildNotice(0), 3000);
+    const timer = window.setTimeout(() => setRebuildNotice(null), 3000);
     return () => window.clearTimeout(timer);
   }, [rebuildNotice]);
 
@@ -259,17 +259,18 @@ export function WorkoutPreview({
             <h2 className="text-[14px] font-bold text-slate-800 dark:text-slate-200">
               Упражнения
             </h2>
-            <button type="button" onClick={() => { setExpandedSlots({}); onRebuildWorkout(); setRebuildNotice(value => value + 1); }} title="Подобрали новые упражнения для этой зоны" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+            <button type="button" onClick={() => { setExpandedSlots({}); const changed = onRebuildWorkout(); setRebuildNotice(value => ({ message: changed === false ? 'Других подходящих упражнений пока нет' : 'Подобрали новые упражнения для этой зоны', count: (value?.count ?? 0) + 1 })); }} title="Подобрали новые упражнения для этой зоны" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
               <Shuffle className="h-4 w-4" aria-hidden="true" /> Новый набор
             </button>
           </div>
 
-          <div role="status" aria-live="polite" className="text-xs font-semibold text-slate-700 dark:text-slate-200">{rebuildNotice > 0 ? 'Подобрали новые упражнения для этой зоны' : ''}</div>
+          <div role="status" aria-live="polite" className="text-xs font-semibold text-slate-700 dark:text-slate-200">{rebuildNotice?.message ?? ''}</div>
           <ol className="space-y-2.5">
             {workout.items.map(({ exercise }, index) => {
               const supportZone = getSupportZone(workout, exercise);
               const isExpanded = Boolean(expandedSlots[index]);
               const isSwapping = swappingIndex === index;
+              const canReplace = Boolean(replaceExerciseAtIndex(workout, index, [], positionFilter));
 
               return (
                 <motion.li
@@ -286,7 +287,7 @@ export function WorkoutPreview({
                     aria-expanded={isExpanded}
                     onClick={() => toggleExpand(index)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
                         toggleExpand(index);
                       }
@@ -360,7 +361,7 @@ export function WorkoutPreview({
                                 >
                                   ·
                                 </span>
-                                <span className="text-slate-400 dark:text-slate-500 font-medium">
+                                <span className="text-slate-600 dark:text-slate-300 font-medium">
                                   Смежная зона: {supportZone.name}
                                 </span>
                               </>
@@ -371,8 +372,11 @@ export function WorkoutPreview({
                           <button
                             type="button"
                             onClick={(e) => handleReplaceClick(e, index)}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            disabled={!canReplace}
+                            title={canReplace ? 'Заменить упражнение' : 'Других подходящих упражнений пока нет'}
                             aria-label={`Заменить упражнение: ${exercise.name}`}
-                            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[12px] font-bold active:scale-[0.96] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                            className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 min-h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[12px] font-bold active:scale-[0.96] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                           >
                             <RefreshCw
                               className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 transition-transform duration-300 ${

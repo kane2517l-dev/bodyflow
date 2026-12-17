@@ -439,7 +439,7 @@ export function BodyMap({
             type="button"
             onClick={() => onChangeSide('front')}
             aria-pressed={side === 'front'}
-            className={`px-2.5 py-1 min-h-[30px] rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+            className={`px-2.5 py-1 min-h-11 rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
               side === 'front'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -451,7 +451,7 @@ export function BodyMap({
             type="button"
             onClick={() => onChangeSide('back')}
             aria-pressed={side === 'back'}
-            className={`px-2.5 py-1 min-h-[30px] rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
+            className={`px-2.5 py-1 min-h-11 rounded-[10px] text-xs font-bold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
               side === 'back'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -791,7 +791,7 @@ export function BodyMap({
                           }`}
                         >
                           <span
-                            className="text-[10px] min-[375px]:text-[10.5px] min-[400px]:text-[11px] leading-[1.16] whitespace-nowrap transition-colors"
+                            className="text-[10.5px] min-[375px]:text-[11px] min-[400px]:text-[11.5px] leading-[1.16] whitespace-nowrap transition-colors"
                             style={{
                               fontWeight: isHighlighted ? 700 : 600,
                               color: isHighlighted
