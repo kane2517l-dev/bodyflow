@@ -71,7 +71,7 @@ export function Header({
         <button
           type="button"
           onClick={onOpenProgress}
-          className={`h-9 max-w-[76px] px-2 sm:px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+          className={`min-h-11 max-w-[76px] px-2 sm:px-3 rounded-full flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
             hasActiveStreak
               ? 'bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/35 text-orange-600 dark:text-orange-400 shadow-sm hover:bg-orange-100/75 dark:hover:bg-orange-500/20'
               : 'bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80'
@@ -100,7 +100,7 @@ export function Header({
               ? `${userName.trim()} · Уровень ${avatarLevel}`
               : `Мой профиль · Уровень ${avatarLevel}`
           }
-          className="relative w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
+          className="relative w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900"
         >
           {/* Thin SVG Progress Ring */}
           <svg
@@ -168,7 +168,7 @@ export function Header({
           onClick={onOpenHelp}
           aria-label="Как пользоваться приложением"
           title="Как пользоваться"
-          className="w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-transform active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+          className="w-11 h-11 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-transform active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
         >
           <CircleHelp className="w-[18px] h-[18px]" aria-hidden="true" strokeWidth={2} />
         </button>
@@ -178,7 +178,7 @@ export function Header({
           onClick={onOpenSettings}
           aria-label="Настройки и тема"
           title="Настройки и тема"
-          className="w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 transition-transform active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="w-11 h-11 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-slate-50 transition-transform active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
           <Settings className="w-[17px] h-[17px]" strokeWidth={2} />
         </button>

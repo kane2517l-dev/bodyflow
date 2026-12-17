@@ -140,6 +140,7 @@ export default function App() {
   const [isAvatarEvolutionOpen, setIsAvatarEvolutionOpen] =
     useState<boolean>(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState<boolean>(false);
+  const pendingSafeAction = useRef<(() => void) | null>(null);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => !hasSeenOnboarding());
   const [onboardingStep, setOnboardingStep] = useState(0);
   const openOnboarding = () => { setOnboardingStep(0); setScreen('home'); setIsOnboardingOpen(true); };
@@ -290,6 +291,7 @@ export default function App() {
         if (pendingBreathTab !== null) {
           setPendingBreathTab(null);
         } else if (isSafetyModalOpen) {
+          pendingSafeAction.current = null;
           setIsSafetyModalOpen(false);
         } else {
           setIsSheetOpen(false);
@@ -426,17 +428,36 @@ export default function App() {
     setIsSheetOpen(true);
   };
 
+  const showWorkout = (workout: GeneratedWorkout, context: string) => {
+    setGeneratedWorkout(workout);
+    saveRecentWorkoutIds(workout.mode, context, workout.items.map(item => item.exercise.id));
+  };
+
+  const requestWorkoutPreview = (workoutMode: WorkoutMode, open: () => void) => {
+    setIsSheetOpen(false);
+    if (workoutMode === 'sos') {
+      pendingSafeAction.current = open;
+      setIsSafetyModalOpen(true);
+    } else {
+      pendingSafeAction.current = null;
+      open();
+    }
+  };
+
+  const handleChangeSide = (next: BodySide) => {
+    setSide(next);
+    if (selectedZone && selectedZone.side !== next) {
+      setSelectedZone(null);
+      setActiveScenario(null);
+      setIsSheetOpen(false);
+    }
+  };
+
   const handleQuickOpenZoneExercises = (zone: BodyZone) => {
     const validDuration =
       durationMinutes === 5 || durationMinutes === 10 || durationMinutes === 15
         ? durationMinutes
         : 10;
-
-    setActiveScenario(null);
-    setSelectedZone(zone);
-    if (validDuration !== durationMinutes) {
-      setDurationMinutes(validDuration);
-    }
 
     const workout = generateWorkout({
       zoneId: zone.id,
@@ -449,16 +470,22 @@ export default function App() {
       variationSeed: 0,
     });
 
-    setSwappedHistoryBySlot({});
-    workoutTemplate.current = workout;
-    setGeneratedWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, `zone:${workout.zoneId}`)));
-    setIsSheetOpen(false);
-    setIsSafetyModalOpen(false);
-    setScreen('preview');
+    requestWorkoutPreview(workout.mode, () => {
+      setSide(zone.side);
+      setActiveScenario(null);
+      setSelectedZone(zone);
+      if (validDuration !== durationMinutes) setDurationMinutes(validDuration);
+      const context = `zone:${workout.zoneId}`;
+      setSwappedHistoryBySlot({});
+      workoutTemplate.current = workout;
+      showWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, context)), context);
+      setScreen('preview');
+    });
   };
 
   const handleSelectScenario = (scenario: QuickScenario) => {
     setMode(scenario.mode);
+    setActiveTab(scenario.mode);
     setEnergyLevel(getDefaultEnergyLevel(scenario.mode));
     setSide(scenario.side);
     const matchedZone =
@@ -486,29 +513,29 @@ export default function App() {
 
     setSwappedHistoryBySlot({});
     workoutTemplate.current = workout;
-    setGeneratedWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, workout.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${workout.zoneId}`)));
+    const context = workout.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${workout.zoneId}`;
+    showWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, context)), context);
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
   };
 
   const handleBuildWorkout = () => {
-    if (mode === 'sos') {
-      setIsSheetOpen(false);
-      setIsSafetyModalOpen(true);
-      return;
-    }
-    runGenerationAndOpenPreview(0);
+    requestWorkoutPreview(mode, () => runGenerationAndOpenPreview(0));
   };
 
   const handleHasRedFlags = () => {
+    pendingSafeAction.current = null;
     setIsSafetyModalOpen(false);
     setIsSheetOpen(false);
     setScreen('safety-warning');
   };
 
   const handleConfirmSafe = () => {
-    runGenerationAndOpenPreview(0);
+    const open = pendingSafeAction.current;
+    pendingSafeAction.current = null;
+    setIsSafetyModalOpen(false);
+    open?.();
   };
 
   const handleReplaceExercise = (slotIndex: number) => {
@@ -536,20 +563,27 @@ export default function App() {
       ...prev,
       [slotIndex]: resetCycle ? [currentItem.exercise.id] : nextSeen,
     }));
-    setGeneratedWorkout(updated);
+    const context = updated.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${updated.zoneId}`;
+    showWorkout(updated, context);
   };
 
   const handleRebuildWorkout = () => {
-    if (!generatedWorkout) return;
+    if (!generatedWorkout) return false;
     const context = generatedWorkout.isScenario && activeScenario
       ? `scenario:${activeScenario.id}` : `zone:${generatedWorkout.zoneId}`;
     const previousIds = loadRecentWorkoutIds(generatedWorkout.mode, context);
-    const updated = workoutTemplate.current && (positionFilter.length > 0 || generatedWorkout.zoneId !== 'full-body')
-      ? workoutForPositions(workoutTemplate.current, positionFilter, [...previousIds, ...generatedWorkout.items.map(item => item.exercise.id)])
+    const before = new Set(generatedWorkout.items.map(item => item.exercise.id));
+    const differs = (workout: GeneratedWorkout) => before.size !== workout.items.length || workout.items.some(item => !before.has(item.exercise.id));
+    let updated = workoutTemplate.current && (positionFilter.length > 0 || generatedWorkout.zoneId !== 'full-body')
+      ? workoutForPositions(workoutTemplate.current, positionFilter, [...previousIds, ...before])
       : rebuildWorkout(generatedWorkout, previousIds);
-    saveRecentWorkoutIds(generatedWorkout.mode, context, generatedWorkout.items.map(item => item.exercise.id));
+    if (!differs(updated) && workoutTemplate.current && (positionFilter.length > 0 || generatedWorkout.zoneId !== 'full-body')) {
+      updated = workoutForPositions(workoutTemplate.current, positionFilter, [...before]);
+    }
+    if (!differs(updated)) return false;
     setSwappedHistoryBySlot({});
-    setGeneratedWorkout(updated);
+    showWorkout(updated, context);
+    return true;
   };
 
   const handlePositionFilterChange = (positions: BodyPosition[]) => {
@@ -557,7 +591,9 @@ export default function App() {
     savePositionFilter(positions);
     setSwappedHistoryBySlot({});
     if (workoutTemplate.current) {
-      setGeneratedWorkout(workoutForPositions(workoutTemplate.current, positions));
+      const updated = workoutForPositions(workoutTemplate.current, positions);
+      const context = updated.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${updated.zoneId}`;
+      showWorkout(updated, context);
     }
   };
 
@@ -718,12 +754,13 @@ export default function App() {
     const matchedZone =
       ALL_ZONES.find((z) => z.id === favorite.zoneId) ?? null;
     setSelectedZone(matchedZone);
-    setSwappedHistoryBySlot({});
-    workoutTemplate.current = built;
-    setGeneratedWorkout(positionFilter.length ? workoutForPositions(built, positionFilter) : built);
-    setIsSheetOpen(false);
-    setIsSafetyModalOpen(false);
-    setScreen('preview');
+    setActiveTab(favorite.mode);
+    requestWorkoutPreview(built.mode, () => {
+      setSwappedHistoryBySlot({});
+      workoutTemplate.current = built;
+      showWorkout(positionFilter.length ? workoutForPositions(built, positionFilter) : built, `zone:${built.zoneId}`);
+      setScreen('preview');
+    });
   };
 
   const handleDeleteFavorite = (favoriteId: string) => {
@@ -844,7 +881,7 @@ export default function App() {
                     side={side}
                     selectedZoneId={selectedZone?.id ?? null}
                     zoneWorkoutCounts={zoneWorkoutCounts}
-                    onChangeSide={setSide}
+                    onChangeSide={handleChangeSide}
                     onSelectZone={handleSelectZone}
                     onOpenZoneExercises={handleQuickOpenZoneExercises}
                     onResetSelection={() => { setSelectedZone(null); setActiveScenario(null); setIsSheetOpen(false); }}
@@ -878,7 +915,7 @@ export default function App() {
               positionFilter={positionFilter}
               onPositionFilterChange={handlePositionFilterChange}
               isPositionPoolShort={generatedWorkout.items.length < (workoutTemplate.current?.targetCount ?? workoutTemplate.current?.items.length ?? 0)}
-              onOpenSupportZone={(zone) => { setSide(zone.side); handleQuickOpenZoneExercises(zone); }}
+              onOpenSupportZone={handleQuickOpenZoneExercises}
               isFavorite={isCurrentWorkoutFavorite}
               onBack={handleReturnHome}
               onReplaceExercise={handleReplaceExercise}
@@ -985,7 +1022,7 @@ export default function App() {
           isOpen={isSafetyModalOpen}
           onHasRedFlags={handleHasRedFlags}
           onConfirmSafe={handleConfirmSafe}
-          onClose={() => setIsSafetyModalOpen(false)}
+          onClose={() => { pendingSafeAction.current = null; setIsSafetyModalOpen(false); }}
         />
 
         {/* History & Achievements Bottom Sheet */}
