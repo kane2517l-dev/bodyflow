@@ -58,6 +58,9 @@ import {
   buildWorkoutFromFavorite,
   generateWorkout,
   replaceExerciseAtIndex,
+  rebuildWorkout,
+  loadRecentWorkoutIds,
+  saveRecentWorkoutIds,
 } from './utils/workoutGenerator';
 import { unlockAudio } from './utils/sound';
 import {
@@ -528,6 +531,17 @@ export default function App() {
     setGeneratedWorkout(updated);
   };
 
+  const handleRebuildWorkout = () => {
+    if (!generatedWorkout) return;
+    const context = generatedWorkout.isScenario && activeScenario
+      ? `scenario:${activeScenario.id}` : `zone:${generatedWorkout.zoneId}`;
+    const previousIds = loadRecentWorkoutIds(generatedWorkout.mode, context);
+    const updated = rebuildWorkout(generatedWorkout, previousIds);
+    saveRecentWorkoutIds(generatedWorkout.mode, context, generatedWorkout.items.map(item => item.exercise.id));
+    setSwappedHistoryBySlot({});
+    setGeneratedWorkout(updated);
+  };
+
   const handleStartWorkout = () => {
     if (!generatedWorkout) return;
     unlockAudio();
@@ -844,6 +858,7 @@ export default function App() {
               isFavorite={isCurrentWorkoutFavorite}
               onBack={handleReturnHome}
               onReplaceExercise={handleReplaceExercise}
+              onRebuildWorkout={handleRebuildWorkout}
               onToggleFavorite={handleToggleFavorite}
               onStartWorkout={handleStartWorkout}
             />
