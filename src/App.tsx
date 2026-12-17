@@ -840,7 +840,6 @@ export default function App() {
                     {breathStep === 'practice' && (
                       <BreathPracticeScreen
                         key={breathKey}
-                        presetId={breathPresetId}
                         stages={isCustomBreath ? customStages : breathStages}
                         isCustom={isCustomBreath}
                         isVoiceEnabled={isBreathVoice}

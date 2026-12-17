@@ -21,6 +21,12 @@ const steps = [
 
 type Spotlight = { top: number; left: number; width: number; height: number };
 
+/** Leave room for the sticky header, the card, and padding on short viewports. */
+export function getTourBodyMaxWidth(viewportHeight: number, cardHeight: number): number {
+  const availableHeight = Math.max(32, viewportHeight - cardHeight - 88);
+  return availableHeight * 328 / 462;
+}
+
 export function OnboardingSheet({ step, onStepChange, onClose }: { step: number; onStepChange: (step: number) => void; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -56,26 +62,38 @@ export function OnboardingSheet({ step, onStepChange, onClose }: { step: number;
     let frame = 0;
     let observer: ResizeObserver | null = null;
     let target: HTMLElement | null = null;
+    let previousMaxWidth = '';
     const measure = () => {
       if (!target) return;
       const rect = target.getBoundingClientRect();
       setSpotlight({ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 });
     };
+    const placeTarget = () => {
+      if (!target) return;
+      const cardHeight = dialogRef.current?.getBoundingClientRect().height ?? 180;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      if (step === 0 && target.style && Number.isFinite(viewportHeight)) {
+        const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
+        const designMaxWidth = viewportWidth >= 640 ? 341 : viewportWidth >= 390 ? 309 : 298;
+        target.style.maxWidth = `${Math.min(designMaxWidth, getTourBodyMaxWidth(viewportHeight, cardHeight))}px`;
+      }
+      const rect = target.getBoundingClientRect();
+      const desiredTop = Math.max(56, Math.min(100, viewportHeight - cardHeight - rect.height - 20));
+      window.scrollBy?.({ top: rect.top - desiredTop, behavior: 'instant' });
+      measure();
+    };
     const findTarget = () => {
       const next = document.querySelector?.<HTMLElement>(`[data-tour="${steps[step].target}"]`) ?? null;
       if (!next || next === target) return;
       observer?.disconnect();
+      if (target?.style) target.style.maxWidth = previousMaxWidth;
       target = next;
-      // Make space for the fixed card and the sticky header before measuring the cutout.
-      const rect = target.getBoundingClientRect();
-      const cardHeight = dialogRef.current?.getBoundingClientRect().height ?? 180;
-      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const desiredTop = Math.max(60, Math.min(100, viewportHeight - cardHeight - rect.height - 20));
-      window.scrollBy?.({ top: rect.top - desiredTop, behavior: 'instant' });
-      measure();
-      if (typeof requestAnimationFrame !== 'undefined') frame = requestAnimationFrame(measure);
-      observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+      previousMaxWidth = target.style?.maxWidth ?? '';
+      placeTarget();
+      if (typeof requestAnimationFrame !== 'undefined') frame = requestAnimationFrame(placeTarget);
+      observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(placeTarget);
       observer?.observe(target);
+      if (dialogRef.current) observer?.observe(dialogRef.current);
     };
     setSpotlight(null);
     findTarget();
@@ -83,17 +101,18 @@ export function OnboardingSheet({ step, onStepChange, onClose }: { step: number;
     const mutationObserver = typeof MutationObserver === 'undefined' || !document.body ? null : new MutationObserver(findTarget);
     mutationObserver?.observe(document.body, { childList: true, subtree: true });
     window.addEventListener('scroll', measure, { passive: true });
-    window.addEventListener('resize', measure);
-    window.visualViewport?.addEventListener('resize', measure);
+    window.addEventListener('resize', placeTarget);
+    window.visualViewport?.addEventListener('resize', placeTarget);
     window.visualViewport?.addEventListener('scroll', measure);
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener('scroll', measure);
-      window.removeEventListener('resize', measure);
-      window.visualViewport?.removeEventListener('resize', measure);
+      window.removeEventListener('resize', placeTarget);
+      window.visualViewport?.removeEventListener('resize', placeTarget);
       window.visualViewport?.removeEventListener('scroll', measure);
       observer?.disconnect();
       mutationObserver?.disconnect();
+      if (target?.style) target.style.maxWidth = previousMaxWidth;
     };
   }, [step]);
 
@@ -106,8 +125,8 @@ export function OnboardingSheet({ step, onStepChange, onClose }: { step: number;
         <rect width="100%" height="100%" fill="rgba(15,23,42,0.68)" mask="url(#onboarding-mask)" />
       </svg>
       {spotlight && <div aria-hidden="true" className="tour-glow pointer-events-none fixed rounded-2xl" style={spotlight} />}
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" aria-describedby="onboarding-description" className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 w-[calc(100%-1rem)] max-w-md -translate-x-1/2 rounded-3xl border border-slate-200 bg-white px-4 py-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-2">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="onboarding-title" aria-describedby="onboarding-description" className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 w-[calc(100%-1rem)] max-w-md max-h-[60dvh] overflow-y-auto overscroll-contain -translate-x-1/2 rounded-3xl border border-slate-200 bg-white px-4 py-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <div className="sticky -top-3 z-10 flex items-center justify-between gap-2 bg-white dark:bg-slate-900">
           <p className="text-[11px] font-bold uppercase tracking-wide text-orange-700 dark:text-orange-300">Как пользоваться BodyFlow</p>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300" aria-label={`Шаг ${step + 1} из ${steps.length}`}>{step + 1} / {steps.length}</span>

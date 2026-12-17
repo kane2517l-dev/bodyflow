@@ -823,8 +823,6 @@ export function WorkoutPlayer({
       : timedRingProgress;
   const compactRingDashOffset =
     compactRingCircumference * (1 - compactRingProgress);
-  const isFinalCountdown =
-    (isRestPhase || !isFitness) && secondsLeft > 0 && secondsLeft <= 3;
 
   // Emerald-teal accent during Rest, warm orange (#F97316) during Work
   const timerAccentStroke = isRestPhase ? '#10B981' : '#F97316';

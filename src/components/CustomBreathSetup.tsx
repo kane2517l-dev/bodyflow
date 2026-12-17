@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus, Minus, Trash2, X } from 'lucide-react';
-import { CustomBreathConfig, DEFAULT_CUSTOM_BREATH, cycleSeconds, isValidCustomBreath, loadCustomBreathPresets, saveCustomBreathPresets } from '../utils/customBreath';
+import { CustomBreathConfig, DEFAULT_CUSTOM_BREATH, isValidCustomBreath, loadCustomBreathPresets, saveCustomBreathPresets } from '../utils/customBreath';
 import { formatBreathTime } from '../utils/breathwork';
 
 type NumericKey = 'inhale' | 'holdIn' | 'exhale' | 'holdOut' | 'minutes' | 'rounds';
