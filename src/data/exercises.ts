@@ -1,9 +1,11 @@
 import { WorkoutMode } from '../types/workout';
 
 export type ExerciseEquipment = 'none' | 'bands' | 'dumbbells';
+export type BodyPosition = 'seated' | 'standing' | 'lying';
 
 export interface Exercise {
   id: string;
+  positions: BodyPosition[];
   name: string;
   zone: string[];
   mode: WorkoutMode;
@@ -24,7 +26,7 @@ export function getExerciseCloudinaryFileName(exerciseId: string): string {
   return exerciseId.replace('-', '_-_');
 }
 
-const RAW_EXERCISES: Exercise[] = [
+const RAW_EXERCISES: Omit<Exercise, 'positions'>[] = [
   {
     id: 'sos-01',
     name: 'Ретракция шеи (двойной подбородок)',
@@ -778,8 +780,63 @@ const RAW_EXERCISES: Exercise[] = [
   },
 ];
 
+// Floor and kneeling exercises are grouped with lying for the office-friendly filter.
+const EXERCISE_POSITIONS: Record<string, BodyPosition[]> = {
+  'sos-01': ['seated', 'standing'],
+  'sos-02': ['seated', 'standing'],
+  'sos-03': ['seated', 'standing'],
+  'sos-04': ['seated'],
+  'sos-05': ['lying'],
+  'sos-06': ['lying'],
+  'sos-07': ['lying'],
+  'sos-08': ['lying'],
+  'sos-09': ['lying'],
+  'sos-10': ['lying'],
+  'sos-11': ['lying'],
+  'sos-12': ['lying'],
+  'sos-13': ['lying'],
+  'sos-14': ['lying'],
+  'sos-15': ['lying'],
+  'sos-16': ['standing'],
+  'sos-17': ['lying'],
+  'str-01': ['seated', 'standing'],
+  'str-02': ['seated', 'standing'],
+  'str-03': ['standing'],
+  'str-04': ['seated', 'standing'],
+  'str-05': ['seated', 'standing'],
+  'str-06': ['lying'],
+  'str-07': ['lying'],
+  'str-08': ['lying'],
+  'str-09': ['lying'],
+  'str-10': ['lying'],
+  'str-11': ['lying'],
+  'str-12': ['standing'],
+  'str-13': ['lying'],
+  'str-14': ['lying'],
+  'str-15': ['standing'],
+  'str-16': ['standing'],
+  'str-17': ['lying'],
+  'fit-01': ['lying'],
+  'fit-02': ['lying'],
+  'fit-03': ['lying'],
+  'fit-04': ['lying'],
+  'fit-05': ['lying'],
+  'fit-06': ['standing'],
+  'fit-07': ['standing'],
+  'fit-08': ['standing'],
+  'fit-09': ['seated', 'standing'],
+  'fit-10': ['seated', 'standing'],
+  'fit-11': ['standing'],
+  'fit-12': ['lying'],
+  'fit-13': ['standing'],
+  'fit-14': ['seated'],
+  'fit-15': ['standing'],
+  'fit-16': ['standing'],
+};
+
 export const EXERCISES: Exercise[] = RAW_EXERCISES.map((exercise) => ({
   ...exercise,
+  positions: EXERCISE_POSITIONS[exercise.id] ?? [],
   imageUrl:
     exercise.imageUrl ??
     `${CLOUDINARY_EXERCISE_IMAGE_BASE_URL}/${getExerciseCloudinaryFileName(exercise.id)}`,

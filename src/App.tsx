@@ -1,3 +1,5 @@
+import { BodyPosition } from './data/exercises';
+import { loadPositionFilter, savePositionFilter } from './utils/positionFilter';
 import { OnboardingSheet, hasSeenOnboarding, markOnboardingSeen } from './components/OnboardingSheet';
 import { CustomBreathSetup } from './components/CustomBreathSetup';
 import { CustomBreathConfig, buildCustomBreathStages } from './utils/customBreath';
@@ -59,6 +61,7 @@ import {
   generateWorkout,
   replaceExerciseAtIndex,
   rebuildWorkout,
+  workoutForPositions,
   loadRecentWorkoutIds,
   saveRecentWorkoutIds,
 } from './utils/workoutGenerator';
@@ -154,6 +157,8 @@ export default function App() {
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
   >({});
+  const [positionFilter, setPositionFilter] = useState<BodyPosition[]>(loadPositionFilter);
+  const workoutTemplate = useRef<GeneratedWorkout | null>(null);
   const [generatedWorkout, setGeneratedWorkout] =
     useState<GeneratedWorkout | null>(null);
   const [finishedRecordId, setFinishedRecordId] = useState<string | null>(null);
@@ -445,7 +450,8 @@ export default function App() {
     });
 
     setSwappedHistoryBySlot({});
-    setGeneratedWorkout(workout);
+    workoutTemplate.current = workout;
+    setGeneratedWorkout(workoutForPositions(workout, positionFilter));
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
@@ -479,7 +485,8 @@ export default function App() {
     });
 
     setSwappedHistoryBySlot({});
-    setGeneratedWorkout(workout);
+    workoutTemplate.current = workout;
+    setGeneratedWorkout(workoutForPositions(workout, positionFilter));
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
@@ -517,7 +524,8 @@ export default function App() {
     const updated = replaceExerciseAtIndex(
       generatedWorkout,
       slotIndex,
-      nextSeen
+      nextSeen,
+      positionFilter
     );
     if (!updated) return;
 
@@ -536,14 +544,25 @@ export default function App() {
     const context = generatedWorkout.isScenario && activeScenario
       ? `scenario:${activeScenario.id}` : `zone:${generatedWorkout.zoneId}`;
     const previousIds = loadRecentWorkoutIds(generatedWorkout.mode, context);
-    const updated = rebuildWorkout(generatedWorkout, previousIds);
+    const updated = positionFilter.length && workoutTemplate.current
+      ? workoutForPositions(workoutTemplate.current, positionFilter, [...previousIds, ...generatedWorkout.items.map(item => item.exercise.id)])
+      : rebuildWorkout(generatedWorkout, previousIds);
     saveRecentWorkoutIds(generatedWorkout.mode, context, generatedWorkout.items.map(item => item.exercise.id));
     setSwappedHistoryBySlot({});
     setGeneratedWorkout(updated);
   };
 
+  const handlePositionFilterChange = (positions: BodyPosition[]) => {
+    setPositionFilter(positions);
+    savePositionFilter(positions);
+    setSwappedHistoryBySlot({});
+    if (workoutTemplate.current) {
+      setGeneratedWorkout(workoutForPositions(workoutTemplate.current, positions));
+    }
+  };
+
   const handleStartWorkout = () => {
-    if (!generatedWorkout) return;
+    if (!generatedWorkout || generatedWorkout.items.length === 0) return;
     unlockAudio();
 
     if (bgAudioRef.current) {
@@ -700,7 +719,8 @@ export default function App() {
       ALL_ZONES.find((z) => z.id === favorite.zoneId) ?? null;
     setSelectedZone(matchedZone);
     setSwappedHistoryBySlot({});
-    setGeneratedWorkout(built);
+    workoutTemplate.current = built;
+    setGeneratedWorkout(workoutForPositions(built, positionFilter));
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
@@ -855,6 +875,9 @@ export default function App() {
             <WorkoutPreview
               key="preview"
               workout={generatedWorkout}
+              positionFilter={positionFilter}
+              onPositionFilterChange={handlePositionFilterChange}
+              isPositionPoolShort={positionFilter.length > 0 && generatedWorkout.items.length < (workoutTemplate.current?.items.length ?? 0)}
               isFavorite={isCurrentWorkoutFavorite}
               onBack={handleReturnHome}
               onReplaceExercise={handleReplaceExercise}
