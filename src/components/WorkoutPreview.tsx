@@ -1,3 +1,5 @@
+import { BodyPosition } from '../data/exercises';
+import { togglePosition } from '../utils/positionFilter';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -22,6 +24,9 @@ import { unlockAudio } from '../utils/sound';
 
 interface WorkoutPreviewProps {
   workout: GeneratedWorkout;
+  positionFilter?: BodyPosition[];
+  onPositionFilterChange?: (positions: BodyPosition[]) => void;
+  isPositionPoolShort?: boolean;
   isFavorite: boolean;
   onBack: () => void;
   onReplaceExercise: (index: number) => void;
@@ -54,6 +59,9 @@ function formatEquipmentName(equipment: 'none' | 'bands' | 'dumbbells'): string 
 
 export function WorkoutPreview({
   workout,
+  positionFilter = [],
+  onPositionFilterChange,
+  isPositionPoolShort = false,
   isFavorite,
   onBack,
   onReplaceExercise,
@@ -207,6 +215,7 @@ export function WorkoutPreview({
             <button
               type="button"
               onClick={onToggleFavorite}
+              disabled={workout.items.length === 0}
               aria-pressed={isFavorite}
               className={`w-full h-10 rounded-xl border text-[13px] font-bold inline-flex items-center justify-center gap-2 active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 ${theme.ringClass} ${
                 isFavorite
@@ -229,6 +238,16 @@ export function WorkoutPreview({
 
         {/* Vertical Exercise Cards List */}
         <section aria-label="Упражнения комплекса" className="space-y-2.5">
+          <div role="group" aria-label="Положение тела" className="space-y-1.5">
+            <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Положение тела</p>
+            <div className="flex flex-wrap gap-1.5">
+              {([['Любое', null], ['Сидя', 'seated'], ['Стоя', 'standing'], ['Лёжа', 'lying']] as const).map(([label, value]) => {
+                const selected = value === null ? positionFilter.length === 0 : positionFilter.includes(value);
+                return <button key={label} type="button" aria-pressed={selected} onClick={() => { setExpandedSlots({}); onPositionFilterChange?.(togglePosition(positionFilter, value)); }} className={`min-h-10 rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${selected ? 'border-orange-700 bg-orange-700 text-white dark:border-orange-300 dark:bg-orange-300 dark:text-slate-950' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'}`}>{label}</button>;
+              })}
+            </div>
+          </div>
+          {isPositionPoolShort && <p role="status" className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{workout.items.length ? 'Показали все доступные упражнения для выбранного положения.' : 'Для выбранного положения упражнений пока нет. Выберите другое положение.'}</p>}
           <div className="flex items-center justify-between px-0.5">
             <h2 className="text-[14px] font-bold text-slate-800 dark:text-slate-200">
               Упражнения
@@ -457,11 +476,12 @@ export function WorkoutPreview({
       <div className="sticky bottom-0 z-20 px-4 pt-3 pb-safe bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/95 dark:from-slate-900 dark:via-slate-900/95 to-transparent">
         <button
           type="button"
+          disabled={workout.items.length === 0}
           onClick={() => {
             unlockAudio();
             onStartWorkout();
           }}
-          className="w-full h-[54px] rounded-2xl text-[15.5px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(15,23,42,0.14)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+          className="disabled:opacity-50 disabled:cursor-not-allowed w-full h-[54px] rounded-2xl text-[15.5px] font-bold text-white flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(15,23,42,0.14)] active:scale-[0.985] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
           style={{ backgroundColor: accentStrong }}
         >
           <Play className="w-[18px] h-[18px] fill-current" strokeWidth={2} />

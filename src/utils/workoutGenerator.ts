@@ -1,4 +1,5 @@
-import { EXERCISES, Exercise, ExerciseEquipment } from '../data/exercises';
+import { matchesPosition } from './positionFilter';
+import { EXERCISES, Exercise, ExerciseEquipment, BodyPosition } from '../data/exercises';
 import {
   ALL_ZONES,
   BodySide,
@@ -332,7 +333,8 @@ export function generateWorkout({
 export function replaceExerciseAtIndex(
   workout: GeneratedWorkout,
   index: number,
-  previouslySeenIds: string[] = []
+  previouslySeenIds: string[] = [],
+  positions: BodyPosition[] = []
 ): GeneratedWorkout | null {
   if (index < 0 || index >= workout.items.length) return null;
 
@@ -357,7 +359,9 @@ export function replaceExerciseAtIndex(
     preferUnseen: boolean
   ): Exercise | undefined => {
     return modePool.find((ex) => {
-      if (currentIds.has(ex.id)) return false;
+      if (currentIds.has(ex.id) || !matchesPosition(ex, positions)) return false;
+      if (positions.length && workout.zoneId !== 'full-body' && !ex.zone.includes(canonicalZone)) return false;
+      if (positions.length && ex.equipment !== desiredEquipment && ex.equipment !== 'none') return false;
       if (preferUnseen && seenSet.has(ex.id)) return false;
       return predicate(ex);
     });
@@ -552,4 +556,28 @@ export function loadRecentWorkoutIds(mode: WorkoutMode, context: string): string
 export function saveRecentWorkoutIds(mode: WorkoutMode, context: string, ids: string[]): void {
   try { window.localStorage.setItem(`${RECENT_WORKOUT_PREFIX}${mode}:${context}`, JSON.stringify(ids)); }
   catch { /* Storage can be unavailable; rebuilding still works. */ }
+}
+
+/** Restrict to the requested zone (or the curated full-body routine's zones) and equipment. */
+export function workoutForPositions(template: GeneratedWorkout, positions: BodyPosition[], avoidIds: string[] = [], random = Math.random): GeneratedWorkout {
+  if (!positions.length) return template;
+  const fullBody = template.zoneId === 'full-body';
+  const zone = normalizeExerciseZone(template.zoneId);
+  const fullBodyZones = new Set(template.items.flatMap(item => item.exercise.zone));
+  const equipment = mapEquipmentToExercise(template.mode, template.equipment);
+  const avoid = new Set(avoidIds);
+  const candidates = EXERCISES.filter(ex => matchesPosition(ex, positions) &&
+    (fullBody ? (ex.mode === 'sos' || ex.mode === 'stretch') && ex.zone.some(z => fullBodyZones.has(z)) : ex.mode === template.mode && ex.zone.includes(zone)) &&
+    (ex.equipment === equipment || ex.equipment === 'none'));
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  candidates.sort((a, b) => Number(avoid.has(a.id)) - Number(avoid.has(b.id)) || Number(a.equipment !== equipment) - Number(b.equipment !== equipment));
+  const items = candidates.slice(0, template.items.length).map(exercise => ({
+    exercise: applyEnergyLevelToExercise(exercise, fullBody ? exercise.mode : template.mode, template.energyLevel),
+    isAdjacentSupport: false,
+  }));
+  const estimatedTotalSec = items.reduce((sum, item, index) => sum + item.exercise.durationSec + (index < items.length - 1 ? item.exercise.restSec : 0), 0);
+  return { ...template, items, estimatedTotalSec };
 }
