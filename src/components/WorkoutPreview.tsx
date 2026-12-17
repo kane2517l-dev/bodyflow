@@ -12,6 +12,7 @@ import {
   Play,
   RefreshCw,
   Repeat,
+  Shuffle,
   Sparkles,
   Zap,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ interface WorkoutPreviewProps {
   isFavorite: boolean;
   onBack: () => void;
   onReplaceExercise: (index: number) => void;
+  onRebuildWorkout: () => void;
   onToggleFavorite: () => void;
   onStartWorkout: () => void;
 }
@@ -55,12 +57,14 @@ export function WorkoutPreview({
   isFavorite,
   onBack,
   onReplaceExercise,
+  onRebuildWorkout,
   onToggleFavorite,
   onStartWorkout,
 }: WorkoutPreviewProps) {
   const [expandedSlots, setExpandedSlots] = useState<Record<number, boolean>>(
     {}
   );
+  const [rebuildNotice, setRebuildNotice] = useState(0);
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>(
     {}
@@ -89,6 +93,12 @@ export function WorkoutPreview({
     const timer = window.setTimeout(() => setSwappingIndex(null), 320);
     return () => window.clearTimeout(timer);
   }, [swappingIndex]);
+
+  useEffect(() => {
+    if (!rebuildNotice) return;
+    const timer = window.setTimeout(() => setRebuildNotice(0), 3000);
+    return () => window.clearTimeout(timer);
+  }, [rebuildNotice]);
 
   const toggleExpand = (slotIndex: number) => {
     setExpandedSlots((prev) => ({
@@ -223,11 +233,12 @@ export function WorkoutPreview({
             <h2 className="text-[14px] font-bold text-slate-800 dark:text-slate-200">
               Упражнения
             </h2>
-            <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
-              Нажмите на карточку для подсказок
-            </span>
+            <button type="button" onClick={() => { setExpandedSlots({}); onRebuildWorkout(); setRebuildNotice(value => value + 1); }} title="Подобрали новые упражнения для этой зоны" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+              <Shuffle className="h-4 w-4" aria-hidden="true" /> Новый набор
+            </button>
           </div>
 
+          <div role="status" aria-live="polite" className="text-xs font-semibold text-slate-700 dark:text-slate-200">{rebuildNotice > 0 ? 'Подобрали новые упражнения для этой зоны' : ''}</div>
           <ol className="space-y-2.5">
             {workout.items.map(({ exercise, isAdjacentSupport }, index) => {
               const isExpanded = Boolean(expandedSlots[index]);

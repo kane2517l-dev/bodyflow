@@ -499,3 +499,57 @@ export function buildWorkoutFromFavorite(
   };
 }
 
+
+/** Rebuild each slot without changing the workout's settings or number of items. */
+export function rebuildWorkout(workout: GeneratedWorkout, previousIds: string[] = [], random = Math.random): GeneratedWorkout {
+  const currentIds = new Set(workout.items.map(item => item.exercise.id));
+  const previous = new Set(previousIds);
+  const used = new Set<string>();
+  const desiredEquipment = mapEquipmentToExercise(workout.mode, workout.equipment);
+  const pool = [...EXERCISES];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  const items = workout.items.map(item => {
+    // Curated full-body routines mix modes and body areas: keep each slot's role.
+    const fullBody = workout.zoneId === 'full-body';
+    const zone = fullBody ? item.exercise.zone[0] : normalizeExerciseZone(workout.zoneId);
+    const slotMode = fullBody ? item.exercise.mode : workout.mode;
+    const adjacent = ADJACENT_ZONES[zone] ?? [];
+    const candidates = pool.filter(ex => ex.mode === slotMode &&
+      (ex.equipment === desiredEquipment || ex.equipment === 'none') &&
+      !used.has(ex.id) && !currentIds.has(ex.id));
+    const rank = (ex: Exercise) => {
+      const zoneRank = ex.zone.includes(zone) ? 0 : adjacent.some(z => ex.zone.includes(z)) ? 1 : 2;
+      const equipmentRank = ex.equipment === desiredEquipment ? 0 : 1;
+      return (previous.has(ex.id) ? 100 : 0) + zoneRank * 2 + equipmentRank;
+    };
+    candidates.sort((a, b) => rank(a) - rank(b));
+    // Keeping this slot's old exercise is always safe if the compatible pool is exhausted.
+    const exercise = candidates[0] ?? item.exercise;
+    used.add(exercise.id);
+    return {
+      exercise: applyEnergyLevelToExercise(exercise, slotMode, workout.energyLevel),
+      isAdjacentSupport: fullBody ? item.isAdjacentSupport : !exercise.zone.includes(zone),
+    };
+  });
+  const estimatedTotalSec = items.reduce((sum, item, index) =>
+    sum + item.exercise.durationSec + (index < items.length - 1 ? item.exercise.restSec : 0), 0);
+  return { ...workout, items, estimatedTotalSec };
+}
+
+const RECENT_WORKOUT_PREFIX = 'bodyflow_recent_workout:';
+
+export function loadRecentWorkoutIds(mode: WorkoutMode, context: string): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(`${RECENT_WORKOUT_PREFIX}${mode}:${context}`) ?? '[]');
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
+export function saveRecentWorkoutIds(mode: WorkoutMode, context: string, ids: string[]): void {
+  try { window.localStorage.setItem(`${RECENT_WORKOUT_PREFIX}${mode}:${context}`, JSON.stringify(ids)); }
+  catch { /* Storage can be unavailable; rebuilding still works. */ }
+}
