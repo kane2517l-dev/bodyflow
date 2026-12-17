@@ -451,7 +451,7 @@ export default function App() {
 
     setSwappedHistoryBySlot({});
     workoutTemplate.current = workout;
-    setGeneratedWorkout(workoutForPositions(workout, positionFilter));
+    setGeneratedWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, `zone:${workout.zoneId}`)));
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
@@ -486,7 +486,7 @@ export default function App() {
 
     setSwappedHistoryBySlot({});
     workoutTemplate.current = workout;
-    setGeneratedWorkout(workoutForPositions(workout, positionFilter));
+    setGeneratedWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, workout.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${workout.zoneId}`)));
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
@@ -544,7 +544,7 @@ export default function App() {
     const context = generatedWorkout.isScenario && activeScenario
       ? `scenario:${activeScenario.id}` : `zone:${generatedWorkout.zoneId}`;
     const previousIds = loadRecentWorkoutIds(generatedWorkout.mode, context);
-    const updated = positionFilter.length && workoutTemplate.current
+    const updated = workoutTemplate.current && (positionFilter.length > 0 || generatedWorkout.zoneId !== 'full-body')
       ? workoutForPositions(workoutTemplate.current, positionFilter, [...previousIds, ...generatedWorkout.items.map(item => item.exercise.id)])
       : rebuildWorkout(generatedWorkout, previousIds);
     saveRecentWorkoutIds(generatedWorkout.mode, context, generatedWorkout.items.map(item => item.exercise.id));
@@ -720,7 +720,7 @@ export default function App() {
     setSelectedZone(matchedZone);
     setSwappedHistoryBySlot({});
     workoutTemplate.current = built;
-    setGeneratedWorkout(workoutForPositions(built, positionFilter));
+    setGeneratedWorkout(positionFilter.length ? workoutForPositions(built, positionFilter) : built);
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
     setScreen('preview');
@@ -877,7 +877,8 @@ export default function App() {
               workout={generatedWorkout}
               positionFilter={positionFilter}
               onPositionFilterChange={handlePositionFilterChange}
-              isPositionPoolShort={positionFilter.length > 0 && generatedWorkout.items.length < (workoutTemplate.current?.items.length ?? 0)}
+              isPositionPoolShort={generatedWorkout.items.length < (workoutTemplate.current?.targetCount ?? workoutTemplate.current?.items.length ?? 0)}
+              onOpenSupportZone={(zone) => { setSide(zone.side); handleQuickOpenZoneExercises(zone); }}
               isFavorite={isCurrentWorkoutFavorite}
               onBack={handleReturnHome}
               onReplaceExercise={handleReplaceExercise}
