@@ -36,7 +36,6 @@ test('map reset clears zone and scenario while the scroll chip targets quick sce
     assert.match(reset.props.className, /absolute bottom-0 right-0/);
     assert.equal(map().findAllByProps({ 'aria-label': 'Быстрые сценарии' }).length, 0);
     assert.match(reset.parent.props.className, /pb-12/);
-    await act(async () => root.root.findByProps({ 'aria-label': 'Закрыть панель выбора' }).props.onClick());
     await act(async () => root.root.findByProps({ 'aria-label': 'Сбросить выбор зон' }).props.onClick());
     assert.equal(map().props.selectedZoneId, null);
     assert.equal(root.root.findAllByProps({ 'aria-label': 'Сбросить выбор зон' }).length, 0);

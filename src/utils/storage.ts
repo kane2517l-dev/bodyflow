@@ -39,6 +39,7 @@ export interface SavedWorkoutRecord {
   dayKey: string;
   title: string;
   zoneId?: string;
+  zoneIds?: string[];
   zoneName: string;
   mode: WorkoutMode;
   durationMinutes: number;
@@ -353,6 +354,7 @@ export interface FavoriteWorkout {
   id: string;
   title: string;
   zoneId: string;
+  zoneIds?: string[];
   zoneName: string;
   mode: WorkoutMode;
   side: BodySide;
@@ -360,6 +362,7 @@ export interface FavoriteWorkout {
   equipment: EquipmentId;
   durationMinutes: number;
   exerciseIds: string[];
+  exerciseTargetZoneIds?: string[];
   createdAtISO: string;
 }
 
@@ -398,6 +401,8 @@ export function loadFavoriteWorkouts(): FavoriteWorkout[] {
       .map((item) => ({
         ...item,
         zoneId: typeof item.zoneId === 'string' ? item.zoneId : 'lower-back',
+        zoneIds: Array.isArray(item.zoneIds) ? item.zoneIds.filter((id: unknown): id is string => typeof id === 'string' && ALL_ZONES.some(zone => zone.id === id)) : undefined,
+        exerciseTargetZoneIds: Array.isArray(item.exerciseTargetZoneIds) && item.exerciseTargetZoneIds.every((id: unknown) => typeof id === 'string') ? item.exerciseTargetZoneIds : undefined,
         zoneName:
           typeof item.zoneName === 'string'
             ? item.zoneName
@@ -505,9 +510,10 @@ function countZonesFromHistory(
 ): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const record of history) {
-    const key = resolveZoneCountKeyFromRecord(record);
-    if (!key) continue;
-    counts[key] = (counts[key] ?? 0) + 1;
+    const keys = Array.isArray(record.zoneIds) && record.zoneIds.length
+      ? [...new Set(record.zoneIds.filter(id => typeof id === 'string').map(getCanonicalZoneCountKey))]
+      : [resolveZoneCountKeyFromRecord(record)];
+    for (const key of keys) if (key) counts[key] = (counts[key] ?? 0) + 1;
   }
   return counts;
 }

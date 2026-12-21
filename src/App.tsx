@@ -59,6 +59,7 @@ import {
   GeneratedWorkout,
   buildWorkoutFromFavorite,
   generateWorkout,
+  generateMixedWorkout,
   replaceExerciseAtIndex,
   rebuildWorkout,
   workoutForPositions,
@@ -121,7 +122,8 @@ export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
   const [mode, setMode] = useState<WorkoutMode>('sos');
   const [side, setSide] = useState<BodySide>('front');
-  const [selectedZone, setSelectedZone] = useState<BodyZone | null>(null);
+  const [selectedZones, setSelectedZones] = useState<BodyZone[]>([]);
+  const selectedZone = selectedZones[0] ?? null;
   const [activeScenario, setActiveScenario] = useState<QuickScenario | null>(
     null
   );
@@ -417,7 +419,7 @@ export default function App() {
 
   const handleSelectZone = (zone: BodyZone) => {
     setActiveScenario(null);
-    setSelectedZone(zone);
+    setSelectedZones(prev => prev.some(item => item.id === zone.id) ? prev.filter(item => item.id !== zone.id) : [...prev, zone]);
     if (
       durationMinutes !== 5 &&
       durationMinutes !== 10 &&
@@ -425,7 +427,6 @@ export default function App() {
     ) {
       setDurationMinutes(10);
     }
-    setIsSheetOpen(true);
   };
 
   const showWorkout = (workout: GeneratedWorkout, context: string) => {
@@ -444,14 +445,11 @@ export default function App() {
     }
   };
 
-  const handleChangeSide = (next: BodySide) => {
-    setSide(next);
-    if (selectedZone && selectedZone.side !== next) {
-      setSelectedZone(null);
-      setActiveScenario(null);
-      setIsSheetOpen(false);
-    }
-  };
+  const handleChangeSide = (next: BodySide) => setSide(next);
+
+  const workoutContext = (workout: GeneratedWorkout) => workout.isScenario && activeScenario
+    ? `scenario:${activeScenario.id}`
+    : workout.zoneIds && workout.zoneIds.length > 1 ? `mix:${[...workout.zoneIds].sort().join('|')}` : `zone:${workout.zoneId}`;
 
   const handleQuickOpenZoneExercises = (zone: BodyZone) => {
     const validDuration =
@@ -473,7 +471,7 @@ export default function App() {
     requestWorkoutPreview(workout.mode, () => {
       setSide(zone.side);
       setActiveScenario(null);
-      setSelectedZone(zone);
+      setSelectedZones([zone]);
       if (validDuration !== durationMinutes) setDurationMinutes(validDuration);
       const context = `zone:${workout.zoneId}`;
       setSwappedHistoryBySlot({});
@@ -490,7 +488,7 @@ export default function App() {
     setSide(scenario.side);
     const matchedZone =
       ALL_ZONES.find((z) => z.id === scenario.zoneId) ?? null;
-    setSelectedZone(matchedZone);
+    setSelectedZones(matchedZone ? [matchedZone] : []);
     setActiveScenario(scenario);
     setDurationMinutes(scenario.durationMinutes);
     setIsSheetOpen(true);
@@ -500,20 +498,13 @@ export default function App() {
     const zoneId =
       selectedZone?.id ?? activeScenario?.zoneId ?? 'lower-back';
 
-    const workout = generateWorkout({
-      zoneId,
-      mode,
-      side,
-      durationMinutes,
-      energyLevel,
-      equipment,
-      scenario: activeScenario,
-      variationSeed: seed,
-    });
+    const workout = !activeScenario && selectedZones.length > 1
+      ? generateMixedWorkout(selectedZones, { mode, durationMinutes, energyLevel, equipment, variationSeed: seed })
+      : generateWorkout({ zoneId, mode, side, durationMinutes, energyLevel, equipment, scenario: activeScenario, variationSeed: seed });
 
     setSwappedHistoryBySlot({});
     workoutTemplate.current = workout;
-    const context = workout.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${workout.zoneId}`;
+    const context = workoutContext(workout);
     showWorkout(workoutForPositions(workout, positionFilter, loadRecentWorkoutIds(workout.mode, context)), context);
     setIsSheetOpen(false);
     setIsSafetyModalOpen(false);
@@ -563,14 +554,13 @@ export default function App() {
       ...prev,
       [slotIndex]: resetCycle ? [currentItem.exercise.id] : nextSeen,
     }));
-    const context = updated.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${updated.zoneId}`;
+    const context = workoutContext(updated);
     showWorkout(updated, context);
   };
 
   const handleRebuildWorkout = () => {
     if (!generatedWorkout) return false;
-    const context = generatedWorkout.isScenario && activeScenario
-      ? `scenario:${activeScenario.id}` : `zone:${generatedWorkout.zoneId}`;
+    const context = workoutContext(generatedWorkout);
     const previousIds = loadRecentWorkoutIds(generatedWorkout.mode, context);
     const before = new Set(generatedWorkout.items.map(item => item.exercise.id));
     const differs = (workout: GeneratedWorkout) => before.size !== workout.items.length || workout.items.some(item => !before.has(item.exercise.id));
@@ -592,7 +582,7 @@ export default function App() {
     setSwappedHistoryBySlot({});
     if (workoutTemplate.current) {
       const updated = workoutForPositions(workoutTemplate.current, positions);
-      const context = updated.isScenario && activeScenario ? `scenario:${activeScenario.id}` : `zone:${updated.zoneId}`;
+      const context = workoutContext(updated);
       showWorkout(updated, context);
     }
   };
@@ -652,7 +642,8 @@ export default function App() {
     setLeveledUpTo(nextLevel.level > prevLevel.level ? nextLevel : null);
 
     setZoneWorkoutCounts((prev) => {
-      const next = incrementZoneWorkoutCount(prev, workout.zoneId);
+      const ids = [...new Set((workout.zoneIds ?? [workout.zoneId]).map(id => id === 'neck-front' || id === 'neck-back' ? 'neck' : id))];
+      const next = ids.reduce((counts, id) => incrementZoneWorkoutCount(counts, id), prev);
       saveZoneWorkoutCounts(next);
       return next;
     });
@@ -666,6 +657,7 @@ export default function App() {
       dayKey: getLocalDayKey(now),
       title: workout.title,
       zoneId: workout.zoneId,
+      zoneIds: workout.zoneIds,
       zoneName: workout.zoneName,
       mode: workout.mode,
       durationMinutes: workout.durationMinutes,
@@ -724,6 +716,7 @@ export default function App() {
                 generatedWorkout.mode
               ),
               zoneId: generatedWorkout.zoneId,
+              zoneIds: generatedWorkout.zoneIds,
               zoneName: generatedWorkout.zoneName,
               mode: generatedWorkout.mode,
               side: generatedWorkout.side,
@@ -731,6 +724,7 @@ export default function App() {
               equipment: generatedWorkout.equipment,
               durationMinutes: generatedWorkout.durationMinutes,
               exerciseIds,
+              exerciseTargetZoneIds: generatedWorkout.zoneIds?.length ? generatedWorkout.items.map(item => item.targetZoneId ?? generatedWorkout.zoneId) : undefined,
               createdAtISO: new Date().toISOString(),
             },
             ...prev,
@@ -751,14 +745,13 @@ export default function App() {
     setDurationMinutes(favorite.durationMinutes);
     setEquipment(favorite.equipment);
     setActiveScenario(null);
-    const matchedZone =
-      ALL_ZONES.find((z) => z.id === favorite.zoneId) ?? null;
-    setSelectedZone(matchedZone);
+    const favoriteZones = (favorite.zoneIds ?? [favorite.zoneId]).map(id => ALL_ZONES.find(z => z.id === id)).filter((zone): zone is BodyZone => Boolean(zone));
+    setSelectedZones(favoriteZones);
     setActiveTab(favorite.mode);
     requestWorkoutPreview(built.mode, () => {
       setSwappedHistoryBySlot({});
       workoutTemplate.current = built;
-      showWorkout(positionFilter.length ? workoutForPositions(built, positionFilter) : built, `zone:${built.zoneId}`);
+      showWorkout(positionFilter.length ? workoutForPositions(built, positionFilter) : built, built.zoneIds && built.zoneIds.length > 1 ? `mix:${[...built.zoneIds].sort().join('|')}` : `zone:${built.zoneId}`);
       setScreen('preview');
     });
   };
@@ -878,12 +871,14 @@ export default function App() {
                     mode={mode}
                     tourStep={isOnboardingOpen ? onboardingStep : null}
                     side={side}
+                    selectedZones={selectedZones}
                     selectedZoneId={selectedZone?.id ?? null}
+                    onBuildSelection={() => setIsSheetOpen(true)}
                     zoneWorkoutCounts={zoneWorkoutCounts}
                     onChangeSide={handleChangeSide}
                     onSelectZone={handleSelectZone}
                     onOpenZoneExercises={handleQuickOpenZoneExercises}
-                    onResetSelection={() => { setSelectedZone(null); setActiveScenario(null); setIsSheetOpen(false); }}
+                    onResetSelection={() => { setSelectedZones([]); setActiveScenario(null); setIsSheetOpen(false); }}
                     onOpenQuickScenarios={handleScrollToQuickScenarios}
                   />
                 </div>
@@ -991,6 +986,7 @@ export default function App() {
           mode={mode}
           side={side}
           selectedZone={selectedZone}
+          selectedZones={selectedZones}
           activeScenario={activeScenario}
           durationMinutes={durationMinutes}
           energyLevel={energyLevel}

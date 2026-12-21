@@ -26,6 +26,7 @@ interface WorkoutBottomSheetProps {
   mode: WorkoutMode;
   side: BodySide;
   selectedZone: BodyZone | null;
+  selectedZones?: BodyZone[];
   activeScenario: QuickScenario | null;
   durationMinutes: number;
   energyLevel: EnergyLevel;
@@ -42,6 +43,7 @@ export function WorkoutBottomSheet({
   mode,
   side,
   selectedZone,
+  selectedZones = [],
   activeScenario,
   durationMinutes,
   energyLevel,
@@ -56,11 +58,11 @@ export function WorkoutBottomSheet({
 
   const title = activeScenario
     ? activeScenario.title
-    : selectedZone?.name ?? '';
+    : selectedZones.length > 1 ? `Микс: ${selectedZones.map(zone => zone.name).join(' + ')}` : selectedZone?.name ?? '';
 
   const subtitle = activeScenario
     ? `${activeScenario.zoneLabel} · ${activeScenario.subtitle}`
-    : selectedZone?.hint ?? '';
+    : selectedZones.length > 1 ? `${selectedZones.length} зон · ${selectedZones.some(z => z.side === 'front') && selectedZones.some(z => z.side === 'back') ? 'спереди и сзади' : selectedZones[0]?.side === 'front' ? 'спереди' : 'сзади'}` : selectedZone?.hint ?? '';
 
   const sideLabel = side === 'front' ? 'Спереди' : 'Сзади';
 
@@ -147,7 +149,7 @@ export function WorkoutBottomSheet({
                     ·
                   </span>
                   <span className="text-slate-500 dark:text-slate-400">
-                    {activeScenario ? 'Быстрый сценарий' : sideLabel}
+                    {activeScenario ? 'Быстрый сценарий' : selectedZones.length > 1 ? 'Несколько зон' : sideLabel}
                   </span>
                 </div>
                 <h2

@@ -16,6 +16,8 @@ interface BodyMapProps {
   tourStep?: number | null;
   side: BodySide;
   selectedZoneId: string | null;
+  selectedZones: BodyZone[];
+  onBuildSelection: () => void;
   zoneWorkoutCounts?: Record<string, number>;
   onChangeSide: (side: BodySide) => void;
   onSelectZone: (zone: BodyZone) => void;
@@ -337,10 +339,11 @@ export function BodyMap({
   tourStep = null,
   side,
   selectedZoneId,
+  selectedZones,
+  onBuildSelection,
   zoneWorkoutCounts = {},
   onChangeSide,
   onSelectZone,
-  onOpenZoneExercises,
   onResetSelection,
   onOpenQuickScenarios,
 }: BodyMapProps) {
@@ -352,7 +355,7 @@ export function BodyMap({
 
   const activeZone =
     zones.find((z) => z.id === hoveredZoneId) ??
-    zones.find((z) => z.id === selectedZoneId) ??
+    zones.find((z) => selectedZones.some(item => item.id === z.id)) ??
     null;
 
   const activeZoneCount = activeZone
@@ -393,41 +396,9 @@ export function BodyMap({
                 : 'Выбранная зона'
               : 'Выберите зону на теле'}
           </p>
-          {activeZone ? (
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  if (typeof navigator !== 'undefined') {
-                    navigator.vibrate?.(45);
-                  }
-                } catch {
-                  // Ignore vibration errors in restricted browsers
-                }
-                if (onOpenZoneExercises) {
-                  onOpenZoneExercises(activeZone);
-                } else {
-                  onSelectZone(activeZone);
-                }
-              }}
-              className="group inline-flex items-center gap-1 max-w-full text-left text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug rounded-lg -mx-1 px-1 py-0.5 hover:bg-orange-50/70 dark:hover:bg-orange-500/10 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-              style={{ color: activeTextColor }}
-              aria-label={`Открыть список упражнений для зоны: ${activeZone.name}`}
-            >
-              <span className="min-w-0 break-words">{activeZone.name}</span>
-              <ArrowRight
-                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
-                strokeWidth={2.5}
-              />
-            </button>
-          ) : (
-            <p
-              className="text-[13px] min-[400px]:text-sm sm:text-[15px] font-bold leading-snug transition-colors"
-              style={{ color: 'var(--bf-text-primary)' }}
-            >
-              {theme.description}
-            </p>
-          )}
+          <p className="text-[13px] sm:text-[15px] font-bold leading-snug" style={{ color: activeZone ? activeTextColor : 'var(--bf-text-primary)' }}>
+            {activeZone?.name ?? theme.description}
+          </p>
         </div>
 
         <div
@@ -582,7 +553,7 @@ export function BodyMap({
                 );
                 const isWorked = zoneCount > 0;
                 const isHovered = hoveredZoneId === zone.id;
-                const isSelected = selectedZoneId === zone.id;
+                const isSelected = selectedZones.some(item => item.id === zone.id);
                 const isHighlighted = isHovered || isSelected;
 
                 const fillColor = isSelected
@@ -740,7 +711,7 @@ export function BodyMap({
                   );
                   const isWorked = zoneCount > 0;
                   const isHovered = hoveredZoneId === zone.id;
-                  const isSelected = selectedZoneId === zone.id;
+                  const isSelected = selectedZones.some(item => item.id === zone.id);
                   const isHighlighted = isHovered || isSelected;
                   const isLeft = spec.labelSide === 'left';
                   const countText = zoneCount > 99 ? '99+' : String(zoneCount);
@@ -830,6 +801,11 @@ export function BodyMap({
           {selectedZoneId && tourStep !== 2 ? <><RotateCcw className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Сбросить</> : <>Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /></>}
         </button>
       </div>
+      {selectedZones.length > 0 && <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+        <div className="flex flex-wrap gap-1.5" aria-label="Выбранные зоны">{selectedZones.map(zone => <button key={zone.id} type="button" onClick={() => onSelectZone(zone)} aria-label={`Убрать зону: ${zone.name}, ${zone.side === 'front' ? 'спереди' : 'сзади'}`} className="min-h-10 rounded-full border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{zone.name} · {zone.side === 'front' ? 'спереди' : 'сзади'} ×</button>)}</div>
+        <button type="button" onClick={onBuildSelection} className="mt-2 min-h-11 w-full rounded-xl bg-orange-700 px-3 text-sm font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Собрать тренировку ({selectedZones.length}) <ArrowRight className="inline h-4 w-4" aria-hidden="true" /></button>
+        {selectedZones.length > 4 && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Если выбранных зон больше числа упражнений, увеличьте длительность тренировки.</p>}
+      </div>}
     </section>
   );
 }
