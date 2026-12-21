@@ -97,7 +97,6 @@ test('help preserves the selected zone and restores its reset action after the g
     const zone = map().findAllByProps({ 'aria-label': 'Выбрать зону: Шея' }).find(node => node.type === 'button');
     await act(async () => zone.props.onClick());
     const selected = map().props.selectedZoneId;
-    await act(async () => root.root.findByProps({ 'aria-label': 'Закрыть панель выбора' }).props.onClick());
     await act(async () => root.root.findByProps({ 'aria-label': 'Как пользоваться приложением' }).props.onClick());
     await act(async () => button(root, 'Далее').props.onClick());
     await act(async () => button(root, 'Далее').props.onClick());

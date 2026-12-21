@@ -4,6 +4,7 @@ import React, { act } from 'react';
 import { create } from 'react-test-renderer';
 import App from '../src/App.tsx';
 import { BodyMap } from '../src/components/BodyMap.tsx';
+import { WorkoutBottomSheet } from '../src/components/WorkoutBottomSheet.tsx';
 import { SafetyCheckModal } from '../src/components/SafetyCheckModal.tsx';
 import { QuickScenarios } from '../src/components/QuickScenarios.tsx';
 import { WorkoutPreview } from '../src/components/WorkoutPreview.tsx';
@@ -22,14 +23,14 @@ function setup() {
   return () => { delete globalThis.window; delete globalThis.document; delete globalThis.localStorage; };
 }
 
-test('zone title passes through SOS safety, cancellation does not enter preview', async () => {
+test('zone selection build passes through SOS safety, cancellation does not enter preview', async () => {
   const cleanup = setup(); let root;
   try {
     await act(async () => { root = create(React.createElement(App)); });
     const map = () => root.root.findByType(BodyMap);
     await act(async () => map().findAllByProps({ 'aria-label': 'Выбрать зону: Шея' }).find(n => n.type === 'button').props.onClick());
-    await act(async () => root.root.findByProps({ 'aria-label': 'Закрыть панель выбора' }).props.onClick());
-    await act(async () => map().findByProps({ 'aria-label': 'Открыть список упражнений для зоны: Шея' }).props.onClick());
+    await act(async () => map().props.onBuildSelection());
+    await act(async () => root.root.findByType(WorkoutBottomSheet).props.onBuildWorkout());
     assert.equal(root.root.findByType(SafetyCheckModal).props.isOpen, true);
     assert.equal(root.root.findAllByType(WorkoutPreview).length, 0);
     await act(async () => root.root.findByType(SafetyCheckModal).props.onClose());
@@ -38,7 +39,7 @@ test('zone title passes through SOS safety, cancellation does not enter preview'
   } finally { if (root) await act(async () => root.unmount()); cleanup(); }
 });
 
-test('scenario mode tracks tab and switching body sides clears hidden selection', async () => {
+test('scenario mode tracks tab and switching body sides preserves visible selection chips', async () => {
   const cleanup = setup(); let root;
   try {
     await act(async () => { root = create(React.createElement(App)); });
@@ -51,8 +52,8 @@ test('scenario mode tracks tab and switching body sides clears hidden selection'
     assert.equal(map().props.selectedZoneId, 'neck-back');
     await act(async () => map().props.onChangeSide('front'));
     assert.equal(map().props.side, 'front');
-    assert.equal(map().props.selectedZoneId, null);
-    assert.equal(root.root.findByType(QuickScenarios).props.activeScenarioId, null);
+    assert.equal(map().props.selectedZoneId, 'neck-back');
+    assert.ok(map().findByProps({ 'aria-label': 'Убрать зону: Шея, сзади' }));
   } finally { if (root) await act(async () => root.unmount()); cleanup(); }
 });
 

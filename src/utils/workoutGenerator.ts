@@ -15,12 +15,14 @@ import { FavoriteWorkout } from './storage';
 export interface GeneratedExerciseItem {
   exercise: Exercise;
   isAdjacentSupport: boolean;
+  targetZoneId?: string;
 }
 
 export interface GeneratedWorkout {
   id: string;
   title: string;
   zoneId: string;
+  zoneIds?: string[];
   zoneName: string;
   mode: WorkoutMode;
   side: BodySide;
@@ -70,12 +72,14 @@ export const ADJACENT_ZONES: Record<string, string[]> = {
 /** Return the real map zone represented by a support exercise, including its side. */
 export function getSupportZone(workout: GeneratedWorkout, exercise: Exercise): BodyZone | null {
   if (workout.zoneId === 'full-body') return null;
-  const primary = normalizeExerciseZone(workout.zoneId);
+  const targetZoneId = workout.items.find(item => item.exercise.id === exercise.id)?.targetZoneId ?? workout.zoneId;
+  const primary = normalizeExerciseZone(targetZoneId);
   if (exercise.zone.includes(primary)) return null;
   const adjacent = (ADJACENT_ZONES[primary] ?? []).find(zone => exercise.zone.includes(zone));
   if (!adjacent) return null;
   const matches = ALL_ZONES.filter(zone => normalizeExerciseZone(zone.id) === adjacent);
-  return matches.find(zone => zone.side === workout.side) ?? matches[0] ?? null;
+  const side = ALL_ZONES.find(zone => zone.id === targetZoneId)?.side ?? workout.side;
+  return matches.find(zone => zone.side === side) ?? matches[0] ?? null;
 }
 
 
@@ -362,7 +366,7 @@ export function replaceExerciseAtIndex(
   const canonicalZone =
     workout.zoneId === 'full-body'
       ? workout.items[index]?.exercise.zone[0] ?? 'neck'
-      : normalizeExerciseZone(workout.zoneId);
+      : normalizeExerciseZone(workout.items[index]?.targetZoneId ?? workout.zoneId);
   const adjacentZoneIds = ADJACENT_ZONES[canonicalZone] ?? [];
   const modePool =
     workout.zoneId === 'full-body'
@@ -445,6 +449,7 @@ export function replaceExerciseAtIndex(
 
   const adjustedReplacement: GeneratedExerciseItem = {
     ...replacement,
+    targetZoneId: workout.items[index].targetZoneId,
     exercise: applyEnergyLevelToExercise(
       replacement.exercise,
       workout.mode,
@@ -478,7 +483,7 @@ export function buildWorkoutFromFavorite(
   const exerciseById = new Map(EXERCISES.map((ex) => [ex.id, ex]));
 
   const items: GeneratedExerciseItem[] = [];
-  for (const exerciseId of favorite.exerciseIds) {
+  for (const [index, exerciseId] of favorite.exerciseIds.entries()) {
     const baseExercise = exerciseById.get(exerciseId);
     if (!baseExercise) continue;
     const adjusted = applyEnergyLevelToExercise(
@@ -486,9 +491,12 @@ export function buildWorkoutFromFavorite(
       favorite.mode,
       favorite.energyLevel
     );
+    const targetZoneId = favorite.exerciseTargetZoneIds?.[index];
+    const target = targetZoneId && favorite.zoneIds?.includes(targetZoneId) ? targetZoneId : favorite.zoneIds?.find(id => baseExercise.zone.includes(normalizeExerciseZone(id))) ?? favorite.zoneId;
     items.push({
       exercise: adjusted,
-      isAdjacentSupport: !baseExercise.zone.includes(canonicalZone),
+      targetZoneId: favorite.zoneIds?.length ? target : undefined,
+      isAdjacentSupport: !baseExercise.zone.includes(favorite.zoneIds?.length ? normalizeExerciseZone(target) : canonicalZone),
     });
   }
 
@@ -511,6 +519,7 @@ export function buildWorkoutFromFavorite(
     id: `fav-${favorite.id}`,
     title: baseTitle,
     zoneId: favorite.zoneId,
+    zoneIds: favorite.zoneIds,
     zoneName: favorite.zoneName,
     mode: favorite.mode,
     side: favorite.side,
@@ -526,6 +535,7 @@ export function buildWorkoutFromFavorite(
 
 /** Rebuild each slot without changing the workout's settings or number of items. */
 export function rebuildWorkout(workout: GeneratedWorkout, previousIds: string[] = [], random = Math.random): GeneratedWorkout {
+  if ((workout.zoneIds?.length ?? 0) > 1) return selectMixedWorkout(workout, [], [...previousIds, ...workout.items.map(item => item.exercise.id)], random);
   if (workout.zoneId !== 'full-body') return selectZoneWorkout(workout, [], [...previousIds, ...workout.items.map(item => item.exercise.id)], random);
   const currentIds = new Set(workout.items.map(item => item.exercise.id));
   const previous = new Set(previousIds);
@@ -581,6 +591,7 @@ export function saveRecentWorkoutIds(mode: WorkoutMode, context: string, ids: st
 
 /** Restrict to the requested zone (or the curated full-body routine's zones) and equipment. */
 export function workoutForPositions(template: GeneratedWorkout, positions: BodyPosition[], avoidIds: string[] = [], random = Math.random): GeneratedWorkout {
+  if ((template.zoneIds?.length ?? 0) > 1) return selectMixedWorkout(template, positions, avoidIds, random);
   if (template.zoneId !== 'full-body') return selectZoneWorkout(template, positions, avoidIds, random);
   if (!positions.length) return template;
   const equipment = mapEquipmentToExercise(template.mode, template.equipment);
@@ -640,6 +651,82 @@ export function selectZoneWorkout(template: GeneratedWorkout, positions: BodyPos
     exercise: applyEnergyLevelToExercise(exercise, template.mode, template.energyLevel),
     isAdjacentSupport: !exercise.zone.includes(zone),
   }));
+  const estimatedTotalSec = items.reduce((sum, item, i) => sum + item.exercise.durationSec + (i < items.length - 1 ? item.exercise.restSec : 0), 0);
+  return { ...template, items, estimatedTotalSec };
+}
+
+/** Stable ordering and round-robin quotas prevent a single area from consuming the mix. */
+export function generateMixedWorkout(zones: BodyZone[], params: Omit<GenerateWorkoutParams, 'zoneId' | 'side' | 'scenario'>): GeneratedWorkout {
+  const order = ['neck', 'shoulders', 'upper_back', 'chest', 'abs', 'lower_back', 'hips', 'glutes', 'quads', 'hamstrings', 'knees', 'calves', 'feet'];
+  const unique = [...new Map(zones.map(zone => [zone.id, zone])).values()].sort((a, b) => order.indexOf(normalizeExerciseZone(a.id)) - order.indexOf(normalizeExerciseZone(b.id)) || a.id.localeCompare(b.id));
+  if (!unique.length) throw new Error('At least one body zone is required');
+  const base = generateWorkout({ ...params, zoneId: unique[0].id, side: unique[0].side });
+  if (unique.length === 1) return base;
+  const title = unique.map(z => `${z.name} (${z.side === 'front' ? 'спереди' : 'сзади'})`).join(' + ');
+  return selectMixedWorkout({ ...base, id: `${params.mode}-mix-${unique.map(z => z.id).join('-')}`, zoneIds: unique.map(z => z.id), title, zoneName: title }, [], []);
+}
+
+export function selectMixedWorkout(template: GeneratedWorkout, positions: BodyPosition[] = [], avoidIds: string[] = [], random = Math.random): GeneratedWorkout {
+  const zones = (template.zoneIds ?? []).map(id => ALL_ZONES.find(zone => zone.id === id)).filter((zone): zone is BodyZone => Boolean(zone));
+  if (!zones.length) return selectZoneWorkout(template, positions, avoidIds, random);
+  const equipment = mapEquipmentToExercise(template.mode, template.equipment);
+  const avoid = new Set(avoidIds);
+  const pool = EXERCISES.filter(ex => ex.mode === template.mode && matchesPosition(ex, positions) && (ex.equipment === equipment || ex.equipment === 'none'));
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const target = template.targetCount ?? template.items.length;
+  const groups: GeneratedExerciseItem[][] = zones.map(() => []);
+  const used = new Set<string>();
+  // Match exact candidates to quotas first, reassigning shared exercises when needed.
+  const slots: number[] = [];
+  for (let round = 0; slots.length < target && round < target; round++) {
+    for (let i = 0; i < zones.length && slots.length < target; i++) slots.push(i);
+  }
+  const choices = slots.map(i => pool.filter(ex => ex.zone.includes(normalizeExerciseZone(zones[i].id))).sort((a,b) => Number(avoid.has(a.id)) - Number(avoid.has(b.id)) || Number(a.equipment !== equipment) - Number(b.equipment !== equipment)));
+  const matched = new Map<string, number>();
+  const assign = (slot: number, seen: Set<string>): boolean => {
+    for (const ex of choices[slot]) {
+      if (seen.has(ex.id)) continue;
+      seen.add(ex.id);
+      const previous = matched.get(ex.id);
+      if (previous === undefined || assign(previous, seen)) { matched.set(ex.id, slot); return true; }
+    }
+    return false;
+  };
+  for (let slot = 0; slot < slots.length; slot++) assign(slot, new Set());
+  const bySlot = new Map([...matched].map(([id, slot]) => [slot, id]));
+  slots.forEach((i, slot) => {
+    const exercise = choices[slot].find(ex => ex.id === bySlot.get(slot));
+    if (!exercise) return;
+    used.add(exercise.id);
+    groups[i].push({ exercise: applyEnergyLevelToExercise(exercise, template.mode, template.energyLevel), isAdjacentSupport: false, targetZoneId: zones[i].id });
+  });
+  // Fill unfilled quotas only with adjacent candidates, preserving the same filter.
+  for (let slot = 0; slot < slots.length && used.size < target; slot++) {
+    if (bySlot.has(slot)) continue;
+    const i = slots[slot];
+    const primary = normalizeExerciseZone(zones[i].id);
+    const neighbors = ADJACENT_ZONES[primary] ?? [];
+    const options = pool.filter(ex => !used.has(ex.id) && !ex.zone.includes(primary) && neighbors.some(z => ex.zone.includes(z)));
+    options.sort((a,b) => Number(avoid.has(a.id)) - Number(avoid.has(b.id)) || Number(a.equipment !== equipment) - Number(b.equipment !== equipment));
+    const exercise = options[0];
+    if (!exercise) continue;
+    used.add(exercise.id);
+    groups[i].push({ exercise: applyEnergyLevelToExercise(exercise, template.mode, template.energyLevel), isAdjacentSupport: true, targetZoneId: zones[i].id });
+  }
+  // Redistribute unused quotas when a zone has too little eligible content.
+  let changed = true;
+  while (changed && used.size < target) {
+    changed = false;
+    for (let i = 0; i < zones.length && used.size < target; i++) {
+      const primary = normalizeExerciseZone(zones[i].id);
+      const neighbors = ADJACENT_ZONES[primary] ?? [];
+      const options = pool.filter(ex => !used.has(ex.id) && (ex.zone.includes(primary) || neighbors.some(z => ex.zone.includes(z))));
+      options.sort((a,b) => Number(!a.zone.includes(primary)) - Number(!b.zone.includes(primary)) || Number(avoid.has(a.id)) - Number(avoid.has(b.id)));
+      const ex = options[0];
+      if (ex) { used.add(ex.id); groups[i].push({ exercise: applyEnergyLevelToExercise(ex, template.mode, template.energyLevel), isAdjacentSupport: !ex.zone.includes(primary), targetZoneId: zones[i].id }); changed = true; }
+    }
+  }
+  const items = groups.flat();
   const estimatedTotalSec = items.reduce((sum, item, i) => sum + item.exercise.durationSec + (i < items.length - 1 ? item.exercise.restSec : 0), 0);
   return { ...template, items, estimatedTotalSec };
 }
