@@ -7,6 +7,7 @@ import {
   BodyZone,
   FRONT_ZONES,
   MODE_THEMES,
+  ZONE_SELECTION_LIMIT,
   WorkoutMode,
 } from '../types/workout';
 import { getZoneWorkoutCount } from '../utils/storage';
@@ -17,6 +18,7 @@ interface BodyMapProps {
   side: BodySide;
   selectedZoneId: string | null;
   selectedZones: BodyZone[];
+  zoneLimitNotice?: { message: string; id: number } | null;
   onBuildSelection: () => void;
   zoneWorkoutCounts?: Record<string, number>;
   onChangeSide: (side: BodySide) => void;
@@ -340,6 +342,7 @@ export function BodyMap({
   side,
   selectedZoneId,
   selectedZones,
+  zoneLimitNotice,
   onBuildSelection,
   zoneWorkoutCounts = {},
   onChangeSide,
@@ -803,8 +806,8 @@ export function BodyMap({
       </div>
       {selectedZones.length > 0 && <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
         <div className="flex flex-wrap gap-1.5" aria-label="Выбранные зоны">{selectedZones.map(zone => <button key={zone.id} type="button" onClick={() => onSelectZone(zone)} aria-label={`Убрать зону: ${zone.name}, ${zone.side === 'front' ? 'спереди' : 'сзади'}`} className="min-h-10 rounded-full border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{zone.name} · {zone.side === 'front' ? 'спереди' : 'сзади'} ×</button>)}</div>
-        <button type="button" onClick={onBuildSelection} className="mt-2 min-h-11 w-full rounded-xl bg-orange-700 px-3 text-sm font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Собрать тренировку ({selectedZones.length}) <ArrowRight className="inline h-4 w-4" aria-hidden="true" /></button>
-        {selectedZones.length > 4 && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Если выбранных зон больше числа упражнений, увеличьте длительность тренировки.</p>}
+        <button type="button" onClick={onBuildSelection} className={`mt-2 min-h-11 w-full rounded-xl bg-orange-700 px-3 text-sm font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${zoneLimitNotice ? 'ring-2 ring-orange-400 ring-offset-2 dark:ring-offset-slate-800' : ''}`}>Собрать тренировку ({selectedZones.length}/{ZONE_SELECTION_LIMIT[mode]}) <ArrowRight className="inline h-4 w-4" aria-hidden="true" /></button>
+        <div role="status" aria-live="polite" aria-atomic="true">{zoneLimitNotice && <p key={zoneLimitNotice.id} className="mt-2 rounded-lg bg-orange-50 px-3 py-2 text-xs font-medium text-orange-900 motion-safe:animate-pulse dark:bg-orange-500/15 dark:text-orange-100">{zoneLimitNotice.message}</p>}</div>
       </div>}
     </section>
   );
