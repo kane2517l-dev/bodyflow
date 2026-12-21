@@ -6,6 +6,8 @@ import App from '../src/App.tsx';
 import { BodyMap } from '../src/components/BodyMap.tsx';
 import { WorkoutBottomSheet } from '../src/components/WorkoutBottomSheet.tsx';
 import { SafetyCheckModal } from '../src/components/SafetyCheckModal.tsx';
+import { ModeTabs } from '../src/components/ModeTabs.tsx';
+import { WorkoutPreview } from '../src/components/WorkoutPreview.tsx';
 import { ALL_ZONES } from '../src/types/workout.ts';
 import { EXERCISES } from '../src/data/exercises.ts';
 import { generateMixedWorkout, workoutForPositions, rebuildWorkout, replaceExerciseAtIndex, normalizeExerciseZone, getSupportZone, buildWorkoutFromFavorite } from '../src/utils/workoutGenerator.ts';
@@ -34,7 +36,7 @@ test('toggle selection across both sides, build and SOS gate, remove and reset',
     assert.deepEqual(map().props.selectedZones.map(z => z.id), ['neck-front', 'lower-back']);
     assert.ok(map().findByProps({ 'aria-label': 'Убрать зону: Шея, спереди' }));
     assert.ok(map().findByProps({ 'aria-label': 'Убрать зону: Поясница, сзади' }));
-    assert.ok(map().findAllByType('button').some(button => button.children.join('').includes('Собрать тренировку (2)')));
+    assert.ok(map().findAllByType('button').some(button => button.children.join('').includes('Собрать тренировку (2/3)')));
     await act(async () => map().props.onBuildSelection());
     assert.equal(root.root.findByType(WorkoutBottomSheet).props.isOpen, true);
     assert.equal(root.root.findByType(WorkoutBottomSheet).props.selectedZones.length, 2);
@@ -95,4 +97,80 @@ test('favorite retains mixed selection and each slot target on restoration', () 
   const restored = buildWorkoutFromFavorite(favorite);
   assert.deepEqual(restored.zoneIds, workout.zoneIds);
   assert.deepEqual(restored.items.map(i => i.targetZoneId), workout.items.map(i => i.targetZoneId));
+});
+
+
+test('mode limits reject only new zones, reannounce attempts, and allow deselection', async () => {
+  for (const [mode, limit] of [['sos', 3], ['stretch', 4], ['fitness', 4]]) {
+    const cleanup = setup(); let root;
+    try {
+      await act(async () => { root = create(React.createElement(App)); });
+      const map = () => root.root.findByType(BodyMap);
+      if (mode !== 'sos') await act(async () => root.root.findByType(ModeTabs).props.onChange(mode));
+      const ids = ['neck-front', 'shoulders', 'chest', 'abs', 'lower-back'];
+      for (const id of ids.slice(0, limit)) await act(async () => map().props.onSelectZone(zone(id)));
+      assert.equal(map().props.selectedZones.length, limit);
+      assert.ok(map().findAllByType('button').some(button => button.children.join('').includes(`Собрать тренировку (${limit}/${limit})`)));
+      await act(async () => map().props.onSelectZone(zone(ids[limit])));
+      assert.deepEqual(map().props.selectedZones.map(z => z.id), ids.slice(0, limit));
+      assert.match(map().findByProps({ role: 'status' }).children[0].children.join(''), new RegExp(`Максимум ${limit} зоны`));
+      const firstId = map().props.zoneLimitNotice.id;
+      await act(async () => map().props.onSelectZone(zone(ids[limit])));
+      assert.ok(map().props.zoneLimitNotice.id > firstId);
+      await act(async () => map().props.onSelectZone(zone(ids[1])));
+      assert.equal(map().props.selectedZones.length, limit - 1);
+      assert.equal(map().props.zoneLimitNotice, null);
+      await act(async () => map().props.onSelectZone(zone(ids[limit])));
+      assert.equal(map().props.selectedZones.length, limit);
+      await act(async () => map().props.onResetSelection());
+      assert.deepEqual(map().props.selectedZones, []);
+      assert.ok(map().findByProps({ 'aria-label': 'Быстрые сценарии' }));
+    } finally { if (root) await act(async () => root.unmount()); cleanup(); }
+  }
+});
+
+test('reducing limit keeps the most recently selected zones in order and explains the change', async () => {
+  const cleanup = setup(); let root;
+  try {
+    await act(async () => { root = create(React.createElement(App)); });
+    const map = () => root.root.findByType(BodyMap);
+    const tabs = () => root.root.findByType(ModeTabs);
+    await act(async () => tabs().props.onChange('fitness'));
+    for (const id of ['neck-front', 'shoulders', 'lower-back', 'quads']) await act(async () => map().props.onSelectZone(zone(id)));
+    await act(async () => tabs().props.onChange('stretch'));
+    assert.equal(map().props.selectedZones.length, 4);
+    await act(async () => tabs().props.onChange('sos'));
+    assert.deepEqual(map().props.selectedZones.map(z => z.id), ['shoulders', 'lower-back', 'quads']);
+    assert.match(map().props.zoneLimitNotice.message, /Оставлены последние выбранные зоны/);
+    assert.equal(tabs().props.mode, 'sos');
+    await act(async () => map().props.onResetSelection());
+    assert.equal(map().props.zoneLimitNotice, null);
+  } finally { if (root) await act(async () => root.unmount()); cleanup(); }
+});
+
+test('limited SOS selection uses safety gate and supports filter, replacement and rebuild', async () => {
+  const cleanup = setup(); let root;
+  try {
+    await act(async () => { root = create(React.createElement(App)); });
+    const map = () => root.root.findByType(BodyMap);
+    for (const id of ['neck-front', 'lower-back', 'quads']) await act(async () => map().props.onSelectZone(zone(id)));
+    await act(async () => map().props.onSelectZone(zone('chest')));
+    await act(async () => map().props.onBuildSelection());
+    await act(async () => root.root.findByType(WorkoutBottomSheet).props.onBuildWorkout());
+    assert.equal(root.root.findByType(SafetyCheckModal).props.isOpen, true);
+    assert.equal(root.root.findAllByType(WorkoutPreview).length, 0);
+    const selected = map().props.selectedZones;
+    const template = generateMixedWorkout(selected, { mode: 'sos', durationMinutes: 15, equipment: 'none' });
+    const filtered = workoutForPositions(template, ['standing']);
+    assert.equal(filtered.zoneIds.length, 3);
+    assert.ok(filtered.items.every(i => matchesPosition(i.exercise, ['standing'])));
+    if (filtered.items.length) {
+      const replaced = replaceExerciseAtIndex(filtered, 0, [], ['standing']);
+      if (replaced) assert.equal(replaced.items[0].targetZoneId, filtered.items[0].targetZoneId);
+    }
+    const rebuilt = workoutForPositions(template, ['standing'], filtered.items.map(i => i.exercise.id));
+    assert.equal(rebuilt.zoneIds.length, 3);
+    assert.ok(rebuilt.items.every(i => matchesPosition(i.exercise, ['standing'])));
+    await act(async () => root.root.findByType(SafetyCheckModal).props.onClose());
+  } finally { if (root) await act(async () => root.unmount()); cleanup(); }
 });

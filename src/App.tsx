@@ -31,6 +31,7 @@ import {
 import { WorkoutPreview } from './components/WorkoutPreview';
 import {
   ALL_ZONES,
+  ZONE_SELECTION_LIMIT,
   BodySide,
   BodyZone,
   EnergyLevel,
@@ -124,6 +125,26 @@ export default function App() {
   const [side, setSide] = useState<BodySide>('front');
   const [selectedZones, setSelectedZones] = useState<BodyZone[]>([]);
   const selectedZone = selectedZones[0] ?? null;
+  const [zoneLimitNotice, setZoneLimitNotice] = useState<{ message: string; id: number } | null>(null);
+  const noticeSequence = useRef(0);
+  const showZoneLimitNotice = (message: string) => {
+    setZoneLimitNotice({ message, id: ++noticeSequence.current });
+  };
+
+  // Covers every mode transition and legacy favorites that may contain more zones.
+  useEffect(() => {
+    const limit = ZONE_SELECTION_LIMIT[mode];
+    if (selectedZones.length > limit) {
+      setSelectedZones(selectedZones.slice(-limit));
+      showZoneLimitNotice(`Для этого режима доступно максимум ${limit} зоны. Оставлены последние выбранные зоны.`);
+    }
+  }, [mode, selectedZones]);
+
+  useEffect(() => {
+    if (!zoneLimitNotice) return;
+    const timer = window.setTimeout(() => setZoneLimitNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [zoneLimitNotice]);
   const [activeScenario, setActiveScenario] = useState<QuickScenario | null>(
     null
   );
@@ -332,6 +353,7 @@ export default function App() {
       return;
     }
     setActiveTab(nextTab);
+    setZoneLimitNotice(null);
     setMode(nextTab);
     setEnergyLevel(getDefaultEnergyLevel(nextTab));
     if (activeScenario && activeScenario.mode !== nextTab) {
@@ -418,8 +440,15 @@ export default function App() {
   }, [breathStep]);
 
   const handleSelectZone = (zone: BodyZone) => {
+    const isSelected = selectedZones.some(item => item.id === zone.id);
+    const limit = ZONE_SELECTION_LIMIT[mode];
+    if (!isSelected && selectedZones.length >= limit) {
+      showZoneLimitNotice(`Максимум ${limit} зоны за раз — снимите одну или нажмите «Собрать».`);
+      return;
+    }
+    setZoneLimitNotice(null);
     setActiveScenario(null);
-    setSelectedZones(prev => prev.some(item => item.id === zone.id) ? prev.filter(item => item.id !== zone.id) : [...prev, zone]);
+    setSelectedZones(prev => isSelected ? prev.filter(item => item.id !== zone.id) : [...prev, zone]);
     if (
       durationMinutes !== 5 &&
       durationMinutes !== 10 &&
@@ -872,13 +901,14 @@ export default function App() {
                     tourStep={isOnboardingOpen ? onboardingStep : null}
                     side={side}
                     selectedZones={selectedZones}
+                    zoneLimitNotice={zoneLimitNotice}
                     selectedZoneId={selectedZone?.id ?? null}
                     onBuildSelection={() => setIsSheetOpen(true)}
                     zoneWorkoutCounts={zoneWorkoutCounts}
                     onChangeSide={handleChangeSide}
                     onSelectZone={handleSelectZone}
                     onOpenZoneExercises={handleQuickOpenZoneExercises}
-                    onResetSelection={() => { setSelectedZones([]); setActiveScenario(null); setIsSheetOpen(false); }}
+                    onResetSelection={() => { setSelectedZones([]); setZoneLimitNotice(null); setActiveScenario(null); setIsSheetOpen(false); }}
                     onOpenQuickScenarios={handleScrollToQuickScenarios}
                   />
                 </div>

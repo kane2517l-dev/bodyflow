@@ -1,5 +1,7 @@
 export type WorkoutMode = 'sos' | 'stretch' | 'fitness';
 
+export const ZONE_SELECTION_LIMIT: Record<WorkoutMode, number> = { sos: 3, stretch: 4, fitness: 4 };
+
 export type BodySide = 'front' | 'back';
 
 export type EquipmentId = 'bodyweight' | 'bands' | 'dumbbells';
