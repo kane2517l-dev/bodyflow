@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, ShieldCheck, Wind, Timer } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { ChevronDown, ChevronUp, ShieldCheck, Wind, Timer, PlayCircle } from 'lucide-react';
+import { BreathAuthorVideo } from './BreathAuthorVideo';
 import { BreathStageIllustration } from './BreathStageIllustration';
 import {
   BREATH_PRESETS,
@@ -77,6 +78,8 @@ export function BreathSetupScreen({
   onStart,
   onCustomRhythm,
 }: BreathSetupScreenProps) {
+  const [isAuthorVideoOpen, setIsAuthorVideoOpen] = useState(false);
+  const closeAuthorVideo = useCallback(() => setIsAuthorVideoOpen(false), []);
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const stages = buildBreathStages(presetId);
@@ -127,16 +130,26 @@ export function BreathSetupScreen({
           </div>
         </section>
 
-        {onCustomRhythm && (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={onCustomRhythm}
-            className="self-start inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2 text-sm font-semibold text-stone-800 shadow-sm transition-all hover:bg-amber-100/80 active:scale-[0.99] dark:border-slate-700/80 dark:bg-slate-800/75 dark:text-amber-100/90 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            onClick={() => setIsAuthorVideoOpen(true)}
+            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-left text-sm font-semibold leading-snug text-orange-900 shadow-sm hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-100 dark:hover:bg-orange-500/20"
           >
-            <Timer className="w-4 h-4" aria-hidden="true" />
-            Свой ритм
+            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Вступление от автора</span>
           </button>
-        )}
+          {onCustomRhythm && (
+            <button
+              type="button"
+              onClick={onCustomRhythm}
+              className="self-start inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2 text-sm font-semibold text-stone-800 shadow-sm transition-all hover:bg-amber-100/80 active:scale-[0.99] dark:border-slate-700/80 dark:bg-slate-800/75 dark:text-amber-100/90 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              <Timer className="w-4 h-4" aria-hidden="true" />
+              Свой ритм
+            </button>
+          )}
+        </div>
 
         <section aria-label="Настройки практики" className="flex flex-col gap-2">
           <ToggleRow label="Голосовой гид" description="Голосовые команды во время практики" checked={isVoiceEnabled} onChange={onChangeVoice} />
@@ -245,6 +258,7 @@ export function BreathSetupScreen({
           Начать практику
         </button>
       </main>
+      {isAuthorVideoOpen && <BreathAuthorVideo onClose={closeAuthorVideo} />}
     </div>
   );
 }
