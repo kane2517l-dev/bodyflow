@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
-const VIDEO_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/q_auto,f_auto/v1797964220/breath-intro.mp4';
-const FALLBACK_VIDEO_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/v1797964220/breath-intro.mp4';
+const VIDEO_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/v1797964220/breath-intro.mp4';
+const FALLBACK_VIDEO_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/vc_h264,f_mp4/v1797964220/breath-intro.mp4';
 const POSTER_URL = 'https://res.cloudinary.com/esaxqubt/video/upload/so_1,q_auto,f_auto/v1797964220/breath-intro.jpg';
 const FALLBACK_POSTER_URL = `${import.meta.env?.BASE_URL ?? "/"}breath-intro-poster.svg`;
 
@@ -12,6 +12,7 @@ interface BreathAuthorVideoProps {
 
 export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const hasPlayedRef = useRef(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [source, setSource] = useState(VIDEO_URL);
@@ -27,7 +28,7 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
         event.preventDefault();
         onClose();
       } else if (event.key === 'Tab' && dialogRef.current) {
-        const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), video[controls], [href], [tabindex]:not([tabindex="-1"])'));
+        const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), video[controls]:not(.hidden), [href], [tabindex]:not([tabindex="-1"])'));
         if (!focusable.length) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -56,11 +57,19 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
     if (videoRef.current) {
       try { videoRef.current.currentTime = 0; } catch { /* The failed source may not be seekable. */ }
     }
-    if (source === VIDEO_URL) {
+    // Only retry automatically before playback has ever started. An error during
+    // playback must not silently replace the timeline underneath the viewer.
+    if (source === VIDEO_URL && !hasPlayedRef.current) {
       setSource(FALLBACK_VIDEO_URL);
     } else {
       setHasError(true);
     }
+  };
+
+  const retryWithFallback = () => {
+    hasPlayedRef.current = false;
+    setSource(FALLBACK_VIDEO_URL);
+    setHasError(false);
   };
 
   return (
@@ -76,12 +85,12 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
         <div className="mx-auto w-full" style={{ maxWidth: 'min(360px, calc((100dvh - 150px) * 9 / 16))' }}>
           {/* Probe the remote poster separately: video does not report poster failures. */}
           {poster === POSTER_URL && <img src={POSTER_URL} alt="" aria-hidden="true" className="hidden" onError={() => setPoster(FALLBACK_POSTER_URL)} />}
-          {hasError ? (
-            <div role="status" className="flex aspect-[9/16] flex-col items-center justify-center rounded-xl bg-orange-50 p-5 text-center text-sm font-medium text-orange-950 dark:bg-slate-800 dark:text-slate-100">
-              Видео пока недоступно. Попробуйте открыть его позже.
+          <video ref={videoRef} src={source} poster={poster} controls playsInline preload="metadata" onPlaying={() => { hasPlayedRef.current = true; }} onError={handleVideoError} aria-label="Вступление от автора" className={hasError ? 'hidden' : 'aspect-[9/16] w-full rounded-xl bg-orange-50 object-contain dark:bg-slate-800'} />
+          {hasError && (
+            <div role="status" className="flex aspect-[9/16] flex-col items-center justify-center gap-4 rounded-xl bg-orange-50 p-5 text-center text-sm font-medium text-orange-950 dark:bg-slate-800 dark:text-slate-100">
+              <p>{source === VIDEO_URL ? 'Воспроизведение прервалось. Можно попробовать другой источник с начала.' : 'Видео пока недоступно. Попробуйте открыть его позже.'}</p>
+              {source === VIDEO_URL && <button type="button" onClick={retryWithFallback} className="min-h-11 rounded-xl bg-orange-700 px-4 py-2 font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Попробовать другой источник</button>}
             </div>
-          ) : (
-            <video ref={videoRef} src={source} poster={poster} controls playsInline preload="metadata" onError={handleVideoError} aria-label="Вступление от автора" className="aspect-[9/16] w-full rounded-xl bg-orange-50 object-contain dark:bg-slate-800" />
           )}
         </div>
       </div>
