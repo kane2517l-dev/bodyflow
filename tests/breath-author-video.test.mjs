@@ -33,16 +33,16 @@ test('video has native inline controls and falls back from poster and both video
     assert.equal(video().props.playsInline, true);
     assert.equal(video().props.preload, 'metadata');
     assert.notEqual(video().props.autoPlay, true);
-    assert.match(video().props.src, /q_auto,f_auto\/v1797964220\/breath-intro\.mp4$/);
+    assert.equal(video().props.src, 'https://res.cloudinary.com/esaxqubt/video/upload/v1797964220/breath-intro.mp4');
     assert.match(video().props.poster, /so_1,q_auto,f_auto\/v1797964220\/breath-intro\.jpg$/);
     await act(async () => root.root.findByType('img').props.onError());
     assert.match(video().props.poster, /breath-intro-poster\.svg$/);
     await act(async () => video().props.onError());
-    assert.match(video().props.src, /upload\/v1797964220\/breath-intro\.mp4$/);
+    assert.match(video().props.src, /upload\/vc_h264,f_mp4\/v1797964220\/breath-intro\.mp4$/);
     assert.notEqual(video().props.autoPlay, true);
     await act(async () => video().props.onError());
-    assert.match(root.root.findByProps({ role: 'status' }).children.join(''), /Видео пока недоступно/);
-    assert.equal(root.root.findAllByType('video').length, 0);
+    assert.match(root.root.findByProps({ role: 'status' }).findByType('p').children.join(''), /Видео пока недоступно/);
+    assert.equal(video().props.className, 'hidden');
   } finally { if (root) await act(async () => root.unmount()); env.cleanup(); }
   assert.ok(env.videos[0].pauses >= 1);
   assert.equal(env.videos[0].currentTime, 0);
@@ -59,7 +59,7 @@ test('close and Escape remove video, pause and reset it; reopening starts clean'
     await act(async () => root.root.findByProps({ 'aria-label': 'Закрыть видео' }).props.onClick());
     assert.equal(env.videos[0].pauses, 1); assert.equal(env.videos[0].currentTime, 0);
     await act(async () => open().props.onClick());
-    assert.match(root.root.findByType('video').props.src, /q_auto,f_auto/);
+    assert.match(root.root.findByType('video').props.src, /upload\/v1797964220\/breath-intro\.mp4$/);
     await act(async () => { for (const fn of env.handlers.get('keydown') ?? []) fn({ key: 'Escape', preventDefault() {} }); });
     assert.equal(root.root.findAllByType('video').length, 0);
     assert.equal(env.videos[1].pauses, 1); assert.equal(env.videos[1].currentTime, 0);
@@ -82,4 +82,33 @@ test('switching to custom rhythm, starting cocktail or leaving breath unmounts a
       assert.equal(env.videos[0].currentTime, 0);
     } finally { if (root) await act(async () => root.unmount()); env.cleanup(); }
   }
+});
+
+
+test('native timeline is left untouched; playback errors require explicit retry', async () => {
+  const env = setup(); let root;
+  try {
+    await act(async () => { root = create(React.createElement(BreathAuthorVideo, { onClose() {} }), { createNodeMock: env.createNodeMock }); });
+    const video = () => root.root.findByType('video');
+    const primarySrc = video().props.src;
+    assert.equal(video().props.controls, true);
+    assert.equal(video().props.onTimeUpdate, undefined);
+    assert.equal(video().props.onDurationChange, undefined);
+    assert.equal(video().props.onProgress, undefined);
+    assert.equal(video().props.duration, undefined);
+    assert.match(video().props.className, /aspect-\[9\/16\]/);
+    await act(async () => video().props.onPlaying());
+    env.videos[0].currentTime = 42;
+    await act(async () => video().props.onError());
+    assert.equal(video().props.src, primarySrc, 'no automatic source switch after playback starts');
+    assert.equal(env.videos[0].currentTime, 0);
+    assert.ok(root.root.findByProps({ role: 'status' }));
+    const retry = root.root.findAllByType('button').find(button => button.children.includes('Попробовать другой источник'));
+    await act(async () => retry.props.onClick());
+    assert.match(video().props.src, /vc_h264,f_mp4/);
+    assert.notEqual(video().props.autoPlay, true);
+    assert.notEqual(video().props.className, 'hidden');
+    await act(async () => video().props.onError());
+    assert.equal(root.root.findAllByType('button').some(button => button.children.includes('Попробовать другой источник')), false);
+  } finally { if (root) await act(async () => root.unmount()); env.cleanup(); }
 });
