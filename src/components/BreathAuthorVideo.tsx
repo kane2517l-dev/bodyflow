@@ -18,6 +18,8 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
   const [source, setSource] = useState(VIDEO_URL);
   const [poster, setPoster] = useState(POSTER_URL);
   const [hasError, setHasError] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearLoadTimeout = () => { if (timeoutRef.current !== null) clearTimeout(timeoutRef.current); timeoutRef.current = null; };
 
   useEffect(() => {
     const video = videoRef.current;
@@ -53,6 +55,7 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
   }, [onClose]);
 
   const handleVideoError = () => {
+    clearLoadTimeout();
     videoRef.current?.pause();
     if (videoRef.current) {
       try { videoRef.current.currentTime = 0; } catch { /* The failed source may not be seekable. */ }
@@ -64,6 +67,18 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
     } else {
       setHasError(true);
     }
+  };
+
+  // Metadata can hang indefinitely on captive portals or whitelisted networks.
+  useEffect(() => {
+    if (hasError) return;
+    timeoutRef.current = setTimeout(handleVideoError, 10000);
+    return clearLoadTimeout;
+  }, [source, hasError]);
+
+  const handleWaiting = () => {
+    clearLoadTimeout();
+    timeoutRef.current = setTimeout(handleVideoError, 10000);
   };
 
   const retryWithFallback = () => {
@@ -85,10 +100,11 @@ export function BreathAuthorVideo({ onClose }: BreathAuthorVideoProps) {
         <div className="mx-auto w-full" style={{ maxWidth: 'min(360px, calc((100dvh - 150px) * 9 / 16))' }}>
           {/* Probe the remote poster separately: video does not report poster failures. */}
           {poster === POSTER_URL && <img src={POSTER_URL} alt="" aria-hidden="true" className="hidden" onError={() => setPoster(FALLBACK_POSTER_URL)} />}
-          <video ref={videoRef} src={source} poster={poster} controls playsInline preload="metadata" onPlaying={() => { hasPlayedRef.current = true; }} onError={handleVideoError} aria-label="Вступление от автора" className={hasError ? 'hidden' : 'aspect-[9/16] w-full rounded-xl bg-orange-50 object-contain dark:bg-slate-800'} />
+          <video ref={videoRef} src={source} poster={poster} controls playsInline preload="metadata" onPlaying={() => { clearLoadTimeout(); hasPlayedRef.current = true; }} onLoadedMetadata={clearLoadTimeout} onCanPlay={clearLoadTimeout} onPause={clearLoadTimeout} onWaiting={handleWaiting} onError={handleVideoError} aria-label="Вступление от автора" className={hasError ? 'hidden' : 'aspect-[9/16] w-full rounded-xl bg-orange-50 object-contain dark:bg-slate-800'} />
           {hasError && (
             <div role="status" className="flex aspect-[9/16] flex-col items-center justify-center gap-4 rounded-xl bg-orange-50 p-5 text-center text-sm font-medium text-orange-950 dark:bg-slate-800 dark:text-slate-100">
-              <p>{source === VIDEO_URL ? 'Воспроизведение прервалось. Можно попробовать другой источник с начала.' : 'Видео пока недоступно. Попробуйте открыть его позже.'}</p>
+              <p>{source === VIDEO_URL ? 'Воспроизведение прервалось. Нет соединения или видео недоступно.' : 'Видео пока недоступно. Нет соединения или источник не отвечает.'}</p>
+              <button type="button" onClick={onClose} className="min-h-11 rounded-xl bg-orange-700 px-4 py-2 font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Продолжить без видео</button>
               {source === VIDEO_URL && <button type="button" onClick={retryWithFallback} className="min-h-11 rounded-xl bg-orange-700 px-4 py-2 font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Попробовать другой источник</button>}
             </div>
           )}

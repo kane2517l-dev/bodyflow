@@ -126,6 +126,13 @@ type BreathStep = 'setup' | 'custom-setup' | 'intro' | 'practice' | 'finish';
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  useEffect(() => {
+    const update = () => setIsOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
   const [mode, setMode] = useState<WorkoutMode>('sos');
   const [side, setSide] = useState<BodySide>('front');
   const [selectedZones, setSelectedZones] = useState<BodyZone[]>([]);
@@ -879,6 +886,7 @@ export default function App() {
   return (
     <div className="min-h-dvh bg-[var(--bf-bg-outer)] sm:py-6 sm:px-4 flex justify-center transition-colors duration-200">
       <div className="w-full max-w-md min-h-dvh sm:min-h-0 bg-[var(--bf-bg-app)] dark:bg-slate-900 sm:rounded-[32px] sm:shadow-[0_12px_40px_rgba(15,23,42,0.08)] dark:sm:shadow-[0_16px_48px_rgba(0,0,0,0.45)] sm:border sm:border-slate-200/80 dark:sm:border-slate-800 flex flex-col overflow-x-clip relative transition-colors duration-200">
+        {isOffline && <p role="status" className="bg-amber-50 px-4 py-2 text-xs leading-snug text-amber-950 dark:bg-amber-950 dark:text-amber-100">Нет соединения. Видео, изображения и голос могут быть недоступны; упражнения и звуковые сигналы остаются доступны.</p>}
         <audio
           ref={bgAudioRef}
           src={selectedMusicTrack.url}

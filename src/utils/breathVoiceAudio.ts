@@ -91,7 +91,7 @@ export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro =
   stopBreathVoice();
   const token = generation;
   introActive = protectIntro;
-  if (typeof Audio === 'undefined' || clips.length === 0) {
+  if (typeof Audio === 'undefined' || (typeof navigator !== 'undefined' && navigator.onLine === false) || clips.length === 0) {
     introActive = false;
     queueMicrotask(() => { if (generation === token) onComplete?.(); });
     return token;
