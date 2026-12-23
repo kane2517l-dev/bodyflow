@@ -33,6 +33,7 @@ export function QuickScenarios({
         <h2
           ref={headingRef}
           id="quick-scenarios-heading"
+          data-tour="scenarios"
           className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-slate-50"
         >
           Быстрые сценарии
