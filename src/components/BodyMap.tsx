@@ -18,6 +18,7 @@ interface BodyMapProps {
   side: BodySide;
   selectedZoneId: string | null;
   selectedZones: BodyZone[];
+  areQuickScenariosVisible?: boolean;
   zoneLimitNotice?: { message: string; id: number } | null;
   onBuildSelection: () => void;
   zoneWorkoutCounts?: Record<string, number>;
@@ -340,8 +341,8 @@ export function BodyMap({
   mode,
   tourStep = null,
   side,
-  selectedZoneId,
   selectedZones,
+  areQuickScenariosVisible = false,
   zoneLimitNotice,
   onBuildSelection,
   zoneWorkoutCounts = {},
@@ -387,7 +388,7 @@ export function BodyMap({
   return (
     <section
       aria-label="Интерактивная карта тела"
-      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-2.5 pt-2 pb-3 sm:px-3.5 sm:pt-3.5 sm:pb-3 transition-colors"
+      className="bg-white dark:bg-slate-800/90 rounded-[24px] border border-slate-200/80 dark:border-slate-700/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] px-2.5 pt-2 pb-3 [@media(max-height:700px)_and_(max-width:639px)]:pt-1.5 [@media(max-height:700px)_and_(max-width:639px)]:pb-2.5 sm:px-3.5 sm:pt-3.5 sm:pb-3 transition-colors"
     >
       {/* Top bar inside card: guidance / active zone + Front/Back switcher */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-0.5 sm:mb-1 px-0.5">
@@ -447,7 +448,7 @@ export function BodyMap({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="w-full flex justify-center"
           >
-            <div data-tour="body" className={`relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] aspect-[328/462] select-none ${tourStep === 0 ? 'max-sm:!w-[min(100%,clamp(190px,calc(71dvh-195px),298px))]' : ''}`} >
+            <div data-tour="body" className={`relative w-full max-w-[298px] min-[390px]:max-w-[309px] sm:max-w-[341px] [@media(max-height:700px)_and_(max-width:639px)]:max-w-[280px] aspect-[328/462] select-none ${tourStep === 0 ? 'max-sm:!w-[min(100%,clamp(190px,calc(71dvh-195px),298px))]' : ''}`} >
               <svg
                 viewBox="16 6 328 462"
                 className="w-full h-full block overflow-visible"
@@ -793,17 +794,24 @@ export function BodyMap({
           </motion.div>
         </AnimatePresence>
 
-        {/* Reserved space below the illustration keeps this control away from labels and feet. */}
-        <button
+        {/* The reset stays in the reserved space, away from the feet and callouts. */}
+        {selectedZones.length > 0 && <button
           type="button"
-          data-tour="scenarios"
-          onClick={selectedZoneId ? () => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); } : onOpenQuickScenarios}
-          aria-label={selectedZoneId && tourStep !== 2 ? 'Сбросить выбор зон' : 'Быстрые сценарии'}
+          onClick={() => { setHoveredZoneId(null); setPressedZoneId(null); onResetSelection(); }}
+          aria-label="Сбросить выбор зон"
           className="absolute bottom-0 right-0 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-white px-3 text-xs font-bold text-slate-800 shadow-md transition-colors hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
         >
-          {selectedZoneId && tourStep !== 2 ? <><RotateCcw className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Сбросить</> : <>Быстрые сценарии <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /></>}
-        </button>
+          <RotateCcw className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Сбросить
+        </button>}
       </div>
+      {selectedZones.length === 0 && !areQuickScenariosVisible && (
+        <div className="pointer-events-none sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 -mt-11 flex h-11 justify-end">
+          <div aria-hidden="true" className="pointer-events-none absolute -inset-x-2.5 -bottom-2 h-16 rounded-b-[24px] bg-gradient-to-t from-white via-white/90 to-transparent dark:from-slate-800 dark:via-slate-800/90" />
+          <button type="button" onClick={onOpenQuickScenarios} aria-label="Быстрые сценарии" className="pointer-events-auto relative min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-white px-3 text-xs font-bold text-slate-800 shadow-md transition-colors hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+            <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Быстрые сценарии
+          </button>
+        </div>
+      )}
       {selectedZones.length > 0 && <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
         <div className="flex flex-wrap gap-1.5" aria-label="Выбранные зоны">{selectedZones.map(zone => <button key={zone.id} type="button" onClick={() => onSelectZone(zone)} aria-label={`Убрать зону: ${zone.name}, ${zone.side === 'front' ? 'спереди' : 'сзади'}`} className="min-h-10 rounded-full border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{zone.name} · {zone.side === 'front' ? 'спереди' : 'сзади'} ×</button>)}</div>
         <button type="button" onClick={onBuildSelection} className={`mt-2 min-h-11 w-full rounded-xl bg-orange-700 px-3 text-sm font-bold text-white hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${zoneLimitNotice ? 'ring-2 ring-orange-400 ring-offset-2 dark:ring-offset-slate-800' : ''}`}>Собрать тренировку ({selectedZones.length}/{ZONE_SELECTION_LIMIT[mode]}) <ArrowRight className="inline h-4 w-4" aria-hidden="true" /></button>

@@ -6,7 +6,7 @@ import { CustomBreathConfig, buildCustomBreathStages } from './utils/customBreat
 import { flattenBreathSession } from './utils/breathwork';
 import { getBreathPhaseVoice } from './utils/breathVoiceAudio';
 import { loadBreathVoiceEnabled, saveBreathVoiceEnabled, playBreathVoiceSequence, stopBreathVoice, getBreathVoiceGeneration } from './utils/breathVoiceAudio';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AvatarEvolutionModal } from './components/AvatarEvolutionModal';
 import { BreathIntroScreen } from './components/BreathIntroScreen';
@@ -178,6 +178,46 @@ export default function App() {
   );
   const bgAudioRef = useRef<HTMLAudioElement | null>(null);
   const quickScenariosRef = useRef<HTMLDivElement | null>(null);
+  const [quickScenariosTarget, setQuickScenariosTarget] = useState<HTMLDivElement | null>(null);
+  const [areQuickScenariosVisible, setAreQuickScenariosVisible] = useState(false);
+  const setQuickScenariosRef = useCallback((node: HTMLDivElement | null) => {
+    quickScenariosRef.current = node;
+    setQuickScenariosTarget(node);
+  }, []);
+
+  useEffect(() => {
+    if (!quickScenariosTarget) {
+      setAreQuickScenariosVisible(false);
+      return;
+    }
+    if (typeof IntersectionObserver !== 'undefined') {
+      let active = true;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (active && entry) setAreQuickScenariosVisible(entry.isIntersecting);
+      }, { rootMargin: '-56px 0px 0px 0px', threshold: 0 });
+      observer.observe(quickScenariosTarget);
+      return () => { active = false; observer.disconnect(); };
+    }
+    // Fallback for browsers without IntersectionObserver, including viewport resizing.
+    const measure = () => {
+      if (typeof quickScenariosTarget.getBoundingClientRect !== 'function') return;
+      const rect = quickScenariosTarget.getBoundingClientRect();
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const width = window.visualViewport?.width ?? window.innerWidth;
+      setAreQuickScenariosVisible(rect.bottom > 56 && rect.top < height && rect.right > 0 && rect.left < width);
+    };
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('scroll', measure);
+    return () => {
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('scroll', measure);
+    };
+  }, [quickScenariosTarget]);
   const [swappedHistoryBySlot, setSwappedHistoryBySlot] = useState<
     Record<number, string[]>
   >({});
@@ -901,6 +941,7 @@ export default function App() {
                     tourStep={isOnboardingOpen ? onboardingStep : null}
                     side={side}
                     selectedZones={selectedZones}
+                    areQuickScenariosVisible={areQuickScenariosVisible}
                     zoneLimitNotice={zoneLimitNotice}
                     selectedZoneId={selectedZone?.id ?? null}
                     onBuildSelection={() => setIsSheetOpen(true)}
@@ -913,7 +954,7 @@ export default function App() {
                   />
                 </div>
 
-                <div ref={quickScenariosRef} className="scroll-mt-14 sm:scroll-mt-16">
+                <div ref={setQuickScenariosRef} className="scroll-mt-14 sm:scroll-mt-16">
                   <QuickScenarios
                     activeScenarioId={activeScenario?.id ?? null}
                     onSelectScenario={handleSelectScenario}
