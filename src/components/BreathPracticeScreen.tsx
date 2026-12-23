@@ -533,16 +533,13 @@ export function BreathPracticeScreen({
     onChangeVoice(enabled);
   };
 
-  const settingsPanel = cueSettings && <details className="rounded-xl border border-slate-200 bg-white text-left dark:border-slate-700 dark:bg-slate-900">
-    <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Настроить подсказки</summary>
-    <BreathCueSettings value={cueSettings.value} music={cueSettings.music} stopPreviewSignal={isPaused} onChange={next => {
+  const settingsPanel = cueSettings && <BreathCueSettings value={cueSettings.value} music={cueSettings.music} stopPreviewSignal={isPaused} onChange={next => {
       if (isPreparing && isVoiceEnabled && !cueModeHasVoice(next.mode)) {
         stopBreathVoice();
         if (!isPaused) setIsPreparing(false);
       }
       cueSettings.onChange(next);
-    }} />
-  </details>;
+    }} />;
 
   if (isPreparing) {
     const startNow = () => {
@@ -556,20 +553,22 @@ export function BreathPracticeScreen({
       setIsPreparing(false);
     };
     return (
-      <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden bg-[#FDFBF7] dark:bg-[#0F172A] text-center">
-        <div className="min-h-[100dvh] w-full max-w-lg mx-auto flex flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-0 z-30 overflow-hidden bg-[#FDFBF7] dark:bg-[#0F172A] text-center">
+        <div className="h-[100dvh] w-full max-w-lg mx-auto flex flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="self-end flex items-center gap-2">
             <BreathVoiceToggle enabled={isVoiceEnabled} onChange={handleVoiceChange} />
             <button type="button" onClick={handleClose} aria-label="Завершить практику" className="rounded-full px-3 py-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
           </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {settingsPanel}
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 py-2">
+          <div className="flex flex-col items-center justify-center gap-2 py-2">
             <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
             <h2 className="max-w-sm text-xl sm:text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
             <BreathStageIllustration stage={stage} variant="preparation" preparationImages={getBreathPreparationImages(stage.kind)} />
             <p className="max-w-xs text-sm leading-snug text-slate-600 dark:text-slate-300">{isPaused ? 'Подготовка на паузе.' : 'Дыхательный цикл начнётся после вступления.'}</p>
           </div>
-          <div className="w-full max-w-sm mx-auto flex gap-2 pt-2">
+          </div>
+          <div className="w-full max-w-sm mx-auto flex shrink-0 gap-2 pt-2">
             <button type="button" onClick={() => {
               if (isPaused) {
                 if (isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
@@ -598,7 +597,7 @@ export function BreathPracticeScreen({
     <div className="flex-1 flex flex-col min-h-0">
       {/* Top: session progress + stage info */}
       <header className="shrink-0 px-4 pt-5 pb-3">
-        {settingsPanel}
+        <div className="max-h-[35dvh] overflow-y-auto overscroll-contain">{settingsPanel}</div>
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
             {isCustom ? `Круг ${stage.cycles.slice(0, current.cycleIndex).reduce((sum, cycle) => sum + cycle.rounds, 0) + current.cycleRound} из ${stage.cycles.reduce((sum, cycle) => sum + cycle.rounds, 0)}` : `Этап ${stageNumber}/6 • Круг ${current.cycleRound} из ${current.cycleRounds}`}

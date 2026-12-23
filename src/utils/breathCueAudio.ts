@@ -35,17 +35,33 @@ export function cuePhaseForKind(kind: BreathPhaseKind): CuePhase | null {
 /** Independent cue output; it never changes background music volume. */
 export function createBreathCueEngine(onActivity?: (active: boolean) => void) {
   let context: AudioContext | null = null;
-  const active = new Set<AudioScheduledSourceNode>();
+  let limiter: DynamicsCompressorNode | null = null;
+  const active = new Map<AudioScheduledSourceNode, GainNode>();
   let cueGeneration = 0;
   const stop = () => {
     cueGeneration++;
     onActivity?.(false);
-    for (const source of active) { try { source.stop(); } catch { /* already stopped */ } }
+    for (const [source, gain] of active) {
+      try {
+        const now = context?.currentTime ?? 0;
+        if (context && typeof gain.gain.cancelAndHoldAtTime === 'function') {
+          gain.gain.cancelAndHoldAtTime(now);
+          gain.gain.linearRampToValueAtTime(0.0001, now + 0.035);
+          source.stop(now + 0.04);
+        } else if (context && typeof gain.gain.cancelScheduledValues === 'function' && typeof gain.gain.linearRampToValueAtTime === 'function') {
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(Math.max(0.0001, Math.min(gain.gain.value, 0.3)), now);
+          gain.gain.linearRampToValueAtTime(0.0001, now + 0.035);
+          source.stop(now + 0.04);
+        } else source.stop();
+      } catch { try { source.stop(); } catch { /* already stopped */ } }
+    }
     active.clear();
   };
   const close = () => {
     stop();
     const old = context; context = null;
+    limiter = null;
     if (old) { try { void old.close().catch(() => {}); } catch { /* already closed */ } }
   };
   // Call only from a click/tap. Playback never constructs a context on its own.
@@ -54,7 +70,20 @@ export function createBreathCueEngine(onActivity?: (active: boolean) => void) {
     try {
       const Audio = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Audio) return;
-      if (!context || context.state === 'closed') context = new Audio();
+      if (!context || context.state === 'closed') {
+        context = new Audio();
+        if (typeof context.createDynamicsCompressor === 'function') {
+          try {
+            limiter = context.createDynamicsCompressor();
+            limiter.threshold.value = -10;
+            limiter.knee.value = 8;
+            limiter.ratio.value = 10;
+            limiter.attack.value = 0.006;
+            limiter.release.value = 0.2;
+            limiter.connect(context.destination);
+          } catch { limiter = null; } // Bounded oscillator levels remain safe without a compressor.
+        }
+      }
       if (context.state === 'suspended') void context.resume().catch(() => {});
     } catch { /* Unsupported or blocked audio is non-fatal. */ }
   };
@@ -73,9 +102,9 @@ export function createBreathCueEngine(onActivity?: (active: boolean) => void) {
       osc.frequency.setValueAtTime(from, now);
       osc.frequency.exponentialRampToValueAtTime(to, now + duration * 0.8);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(preset === 'zen' ? 0.045 : preset === 'wave' ? 0.035 : 0.06, now + (preset === 'zen' ? 0.01 : 0.12));
+      gain.gain.exponentialRampToValueAtTime(preset === 'zen' ? 0.14 : preset === 'wave' ? 0.12 : 0.18, now + (preset === 'zen' ? 0.01 : 0.12));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      osc.connect(gain); gain.connect(c.destination); active.add(osc);
+      osc.connect(gain); gain.connect(limiter ?? c.destination); active.set(osc, gain);
       const generation = cueGeneration;
       osc.onended = () => { active.delete(osc); osc.disconnect(); gain.disconnect(); if (generation === cueGeneration) onActivity?.(false); };
       osc.start(now); osc.stop(now + duration + 0.02);
@@ -86,9 +115,9 @@ export function createBreathCueEngine(onActivity?: (active: boolean) => void) {
         partial.frequency.setValueAtTime(from * 2.01, now);
         partial.frequency.exponentialRampToValueAtTime(to * 2.01, now + duration * 0.8);
         partialGain.gain.setValueAtTime(0.0001, now);
-        partialGain.gain.exponentialRampToValueAtTime(0.018, now + 0.08);
+        partialGain.gain.exponentialRampToValueAtTime(0.05, now + 0.08);
         partialGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.65);
-        partial.connect(partialGain); partialGain.connect(c.destination); active.add(partial);
+        partial.connect(partialGain); partialGain.connect(limiter ?? c.destination); active.set(partial, partialGain);
         partial.onended = () => { active.delete(partial); partial.disconnect(); partialGain.disconnect(); };
         partial.start(now); partial.stop(now + duration + 0.02);
       }
@@ -99,8 +128,8 @@ export function createBreathCueEngine(onActivity?: (active: boolean) => void) {
         const noise = c.createBufferSource(); const filter = c.createBiquadFilter(); const noiseGain = c.createGain();
         noise.buffer = buffer; filter.type = 'lowpass'; filter.frequency.setValueAtTime(phase === 'inhale' ? 450 : 1000, now);
         filter.frequency.exponentialRampToValueAtTime(phase === 'inhale' ? 1000 : 450, now + duration);
-        noiseGain.gain.setValueAtTime(0.0001, now); noiseGain.gain.exponentialRampToValueAtTime(0.025, now + 0.18); noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(c.destination); active.add(noise);
+        noiseGain.gain.setValueAtTime(0.0001, now); noiseGain.gain.exponentialRampToValueAtTime(0.065, now + 0.18); noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(limiter ?? c.destination); active.set(noise, noiseGain);
         noise.onended = () => { active.delete(noise); noise.disconnect(); filter.disconnect(); noiseGain.disconnect(); };
         noise.start(now); noise.stop(now + duration + 0.02);
       }
