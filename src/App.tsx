@@ -72,7 +72,8 @@ import {
   BreathPresetId,
   buildBreathStages,
 } from './utils/breathwork';
-import { unlockBreathAudio } from './utils/breathSound';
+import { closeBreathAudio, unlockBreathAudio } from './utils/breathSound';
+import { breathCueEngine, cueModeFromFlags, cueModeHasSound, cueModeHasVoice, loadBreathCuePreferences, saveBreathCuePreferences, type BreathCuePreferences } from './utils/breathCueAudio';
 import {
   BG_MUSIC_BASE_VOLUME,
   VOICE_CUES,
@@ -269,8 +270,9 @@ export default function App() {
   const [customBreath, setCustomBreath] = useState<CustomBreathConfig | null>(null);
   const [isCustomBreath, setIsCustomBreath] = useState(false);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
-  const [isBreathVoice, setIsBreathVoice] = useState(loadBreathVoiceEnabled);
-  const [isBreathSound, setIsBreathSound] = useState(true);
+  const [breathCuePreferences, setBreathCuePreferences] = useState(() => loadBreathCuePreferences(loadBreathVoiceEnabled()));
+  const isBreathVoice = cueModeHasVoice(breathCuePreferences.mode);
+  const isBreathSound = cueModeHasSound(breathCuePreferences.mode);
   const [isBreathVibration, setIsBreathVibration] = useState(true);
   const [breathKey, setBreathKey] = useState(0);
   const [breathSummary, setBreathSummary] = useState<BreathSummary | null>(null);
@@ -385,6 +387,7 @@ export default function App() {
     // Leaving the breath tab mid-practice resets the session and stops timers/audio
     if (activeTab === 'breath' && nextTab !== 'breath') {
       stopBreathVoice();
+      breathCueEngine.close();
       setBreathStep('setup');
     }
     if (nextTab === 'breath') {
@@ -407,6 +410,7 @@ export default function App() {
 
   const handleStartCustomBreath = (config: CustomBreathConfig) => {
     unlockBreathAudio();
+    if (isBreathSound) breathCueEngine.unlock();
     stopBreathVoice();
     const first = flattenBreathSession(buildCustomBreathStages(config))[0];
     if (isBreathVoice && first) playBreathVoiceSequence([getBreathPhaseVoice(first, true)]);
@@ -416,11 +420,15 @@ export default function App() {
     setBreathStep('practice');
   };
 
-  const handleChangeBreathVoice = (enabled: boolean) => {
-    if (!enabled) stopBreathVoice();
-    setIsBreathVoice(enabled);
-    saveBreathVoiceEnabled(enabled);
+  const handleChangeBreathCues = (next: BreathCuePreferences) => {
+    if (!cueModeHasVoice(next.mode)) stopBreathVoice();
+    if (!cueModeHasSound(next.mode)) { breathCueEngine.close(); if (breathStep === 'practice') closeBreathAudio(); }
+    else if (breathStep === 'practice') { breathCueEngine.unlock(); unlockBreathAudio(); }
+    setBreathCuePreferences(next);
+    saveBreathCuePreferences(next);
+    saveBreathVoiceEnabled(cueModeHasVoice(next.mode));
   };
+  const handleChangeBreathVoice = (enabled: boolean) => handleChangeBreathCues({ ...breathCuePreferences, mode: cueModeFromFlags(enabled, isBreathSound) });
 
   const cancelIntro = () => {
     introActiveRef.current = false;
@@ -438,6 +446,7 @@ export default function App() {
   const handleStartBreath = () => {
     setIsCustomBreath(false);
     unlockBreathAudio();
+    if (isBreathSound) breathCueEngine.unlock();
     cancelIntro();
     introActiveRef.current = true;
     setBreathKey((prev) => prev + 1);
@@ -887,17 +896,18 @@ export default function App() {
                         isVibrationEnabled={isBreathVibration}
                         onChangePreset={setBreathPresetId}
                         onChangeVoice={handleChangeBreathVoice}
-                        onChangeSound={setIsBreathSound}
+                        onChangeSound={enabled => handleChangeBreathCues({ ...breathCuePreferences, mode: cueModeFromFlags(isBreathVoice, enabled) })}
+                        cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues }}
                         onChangeVibration={setIsBreathVibration}
                         onStart={handleStartBreath}
                         onCustomRhythm={() => setBreathStep('custom-setup')}
                       />
                     )}
                     {breathStep === 'custom-setup' && (
-                      <CustomBreathSetup initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onClose={() => applyModeChange('sos')} onStart={handleStartCustomBreath} />
+                      <CustomBreathSetup cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues }} initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onClose={() => applyModeChange('sos')} onStart={handleStartCustomBreath} />
                     )}
                     {breathStep === 'intro' && (
-                      <BreathIntroScreen onSkip={finishIntro} onExit={() => { cancelIntro(); setBreathStep('setup'); }} />
+                      <BreathIntroScreen onSkip={finishIntro} onExit={() => { cancelIntro(); breathCueEngine.close(); setBreathStep('setup'); }} />
                     )}
                     {breathStep === 'practice' && (
                       <BreathPracticeScreen
@@ -907,6 +917,7 @@ export default function App() {
                         isVoiceEnabled={isBreathVoice}
                         onChangeVoice={handleChangeBreathVoice}
                         isSoundEnabled={isBreathSound}
+                        cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues }}
                         isVibrationEnabled={isBreathVibration}
                         isExitConfirmationOpen={pendingBreathTab !== null}
                         onComplete={(summary) => {

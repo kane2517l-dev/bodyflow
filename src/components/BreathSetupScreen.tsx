@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ChevronDown, ChevronUp, ShieldCheck, Wind, Timer, PlayCircle } from 'lucide-react';
+import { BreathCueSettings, type BreathCueSettingsProps } from './BreathCueSettings';
 import { BreathAuthorVideo } from './BreathAuthorVideo';
 import { BreathStageIllustration } from './BreathStageIllustration';
 import {
@@ -22,6 +23,7 @@ interface BreathSetupScreenProps {
   onChangeVibration: (enabled: boolean) => void;
   onStart: () => void;
   onCustomRhythm?: () => void;
+  cueSettings?: BreathCueSettingsProps;
 }
 
 function ToggleRow({
@@ -77,6 +79,7 @@ export function BreathSetupScreen({
   onChangeVibration,
   onStart,
   onCustomRhythm,
+  cueSettings,
 }: BreathSetupScreenProps) {
   const [isAuthorVideoOpen, setIsAuthorVideoOpen] = useState(false);
   const closeAuthorVideo = useCallback(() => setIsAuthorVideoOpen(false), []);
@@ -152,6 +155,7 @@ export function BreathSetupScreen({
         </div>
 
         <section aria-label="Настройки практики" className="flex flex-col gap-2">
+          {cueSettings ? <BreathCueSettings {...cueSettings} /> : <>
           <ToggleRow label="Голосовой гид" description="Голосовые команды во время практики" checked={isVoiceEnabled} onChange={onChangeVoice} />
           <ToggleRow
             label="Звуковые подсказки"
@@ -159,6 +163,7 @@ export function BreathSetupScreen({
             checked={isSoundEnabled}
             onChange={onChangeSound}
           />
+          </>}
           <ToggleRow
             label="Виброотклик"
             description="Лёгкая вибрация при смене фаз"
