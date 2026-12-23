@@ -93,6 +93,7 @@ test('music settings appear beside cues and support rest phase preview', async (
   const env = setup(); let root; const changes = [];
   try {
     await act(async () => { root = create(React.createElement(BreathCueSettings, { value: { mode: 'sounds', preset: 'bowls' }, onChange() {}, music: { value: { enabled: true, baseVolume: 0.2 }, onChange: next => changes.push(next) } })); });
+    await act(async () => root.root.findByProps({ 'aria-expanded': false }).props.onClick());
     const toggle = root.root.findByProps({ role: 'switch', 'aria-checked': true });
     await act(async () => toggle.props.onClick());
     assert.deepEqual(changes[0], { enabled: false, baseVolume: 0.2 });

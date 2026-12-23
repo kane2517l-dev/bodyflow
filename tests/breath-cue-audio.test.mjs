@@ -78,6 +78,8 @@ test('mode and preset controls preview each phase without changing selection and
   const env = environment(); let root; const changes = [];
   try {
     await act(async () => { root = create(React.createElement(BreathCueSettings, { value: { mode: 'sounds', preset: 'zen' }, onChange: value => changes.push(value) })); });
+    const expand = root.root.findByProps({ 'aria-expanded': false });
+    await act(async () => expand.props.onClick());
     const button = name => root.root.findAllByType('button').find(item => item.children.includes(name));
     await act(async () => button('Тишина').props.onClick());
     await act(async () => button('Волна').props.onClick());

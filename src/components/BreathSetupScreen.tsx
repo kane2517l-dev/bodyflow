@@ -106,7 +106,7 @@ export function BreathSetupScreen({
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col gap-3 px-4 pt-4 pb-6">
+      <main className="flex-1 flex flex-col gap-3 px-4 pt-4 pb-4">
         <section aria-label="Формат времени">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
             Формат времени
@@ -255,14 +255,10 @@ export function BreathSetupScreen({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onStart}
-          className="mt-1 w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-600 active:scale-[0.98] text-white text-[16px] font-extrabold shadow-[0_8px_24px_rgba(249,115,22,0.32)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
-        >
-          Начать практику
-        </button>
       </main>
+      <footer className="sticky bottom-0 z-20 border-t border-slate-200/80 bg-white/95 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+        <button type="button" onClick={onStart} className="w-full min-h-14 rounded-2xl bg-orange-500 text-[16px] font-extrabold text-white shadow-[0_8px_24px_rgba(249,115,22,0.32)] transition-all hover:bg-orange-600 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900">Начать практику</button>
+      </footer>
       {isAuthorVideoOpen && <BreathAuthorVideo onClose={closeAuthorVideo} />}
     </div>
   );
