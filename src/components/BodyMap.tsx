@@ -807,8 +807,8 @@ export function BodyMap({
       {selectedZones.length === 0 && !areQuickScenariosVisible && (
         <div className="pointer-events-none sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 -mt-11 flex h-11 justify-end">
           <div aria-hidden="true" className="pointer-events-none absolute -inset-x-2.5 -bottom-2 h-16 rounded-b-[24px] bg-gradient-to-t from-white via-white/90 to-transparent dark:from-slate-800 dark:via-slate-800/90" />
-          <button type="button" onClick={onOpenQuickScenarios} aria-label="Быстрые сценарии" className="pointer-events-auto relative min-h-11 inline-flex items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-white px-3 text-xs font-bold text-slate-800 shadow-md transition-colors hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-            <ArrowDown className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" /> Быстрые сценарии
+          <button type="button" onClick={onOpenQuickScenarios} aria-label="Перейти к быстрым сценариям" title="Быстрые сценарии" className="pointer-events-auto relative h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border border-orange-300 bg-white text-slate-800 shadow-md transition-colors hover:bg-orange-50 dark:border-orange-400/50 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+            <ArrowDown className="h-5 w-5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
           </button>
         </div>
       )}

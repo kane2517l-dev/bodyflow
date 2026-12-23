@@ -101,7 +101,7 @@ test('help preserves the selected zone and restores its reset action after the g
     await act(async () => button(root, 'Далее').props.onClick());
     await act(async () => button(root, 'Далее').props.onClick());
     assert.equal(map().props.selectedZoneId, selected);
-    assert.equal(map().findAllByProps({ 'aria-label': 'Быстрые сценарии' }).length, 0);
+    assert.equal(map().findAllByProps({ 'aria-label': 'Перейти к быстрым сценариям' }).length, 0);
     assert.ok(root.root.findByProps({ 'data-tour': 'scenarios' }));
     await act(async () => root.root.findByProps({ 'aria-label': 'Закрыть обучение' }).props.onClick());
     assert.equal(map().props.selectedZoneId, selected);
