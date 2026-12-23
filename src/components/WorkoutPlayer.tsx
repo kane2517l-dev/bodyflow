@@ -143,6 +143,8 @@ export function WorkoutPlayer({
   const firstExerciseRef = useRef(workout.items[0]?.exercise ?? null);
   firstExerciseRef.current = workout.items[0]?.exercise ?? null;
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const mediaTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearMediaTimeout = () => { if (mediaTimeoutRef.current !== null) clearTimeout(mediaTimeoutRef.current); mediaTimeoutRef.current = null; };
   const localAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioRef = bgAudioRef ?? localAudioRef;
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -179,6 +181,16 @@ export function WorkoutPlayer({
   useEffect(() => {
     setMediaStage('video');
   }, [displayExercise?.id]);
+
+  // Remote exercise media may stall without an error on restricted networks.
+  useEffect(() => {
+    if (isIntroPreparing || !displayExercise || mediaStage === 'svg') return;
+    clearMediaTimeout();
+    mediaTimeoutRef.current = setTimeout(() => {
+      setMediaStage(previous => previous === 'video' ? 'image' : 'svg');
+    }, 10000);
+    return clearMediaTimeout;
+  }, [displayExercise?.id, mediaStage, isIntroPreparing]);
 
   useEffect(() => {
     setIsDescriptionExpanded(false);
@@ -1123,7 +1135,8 @@ export function WorkoutPlayer({
                 loop
                 muted
                 playsInline
-                onError={() => setMediaStage('image')}
+                onLoadedData={clearMediaTimeout}
+                onError={() => { clearMediaTimeout(); setMediaStage('image'); }}
                 className={`w-full h-full object-contain px-2 py-1 transition-opacity duration-200 ${
                   isRestPhase ? 'opacity-85' : 'opacity-100'
                 }`}
@@ -1134,7 +1147,8 @@ export function WorkoutPlayer({
                 src={`${CLOUDINARY_BASE_URL}/${displayFileName}`}
                 alt={displayExercise.name}
                 referrerPolicy="no-referrer"
-                onError={() => setMediaStage('svg')}
+                onLoad={clearMediaTimeout}
+                onError={() => { clearMediaTimeout(); setMediaStage('svg'); }}
                 className={`w-full h-full object-contain px-2 py-1 transition-opacity duration-200 ${
                   isRestPhase ? 'opacity-85' : 'opacity-100'
                 }`}
