@@ -47,7 +47,7 @@ test('toggle selection across both sides, build and SOS gate, remove and reset',
     assert.deepEqual(map().props.selectedZones.map(z => z.id), ['lower-back']);
     await act(async () => map().findByProps({ 'aria-label': 'Сбросить выбор зон' }).props.onClick());
     assert.equal(map().props.selectedZones.length, 0);
-    assert.ok(map().findByProps({ 'aria-label': 'Быстрые сценарии' }));
+    assert.ok(map().findByProps({ 'aria-label': 'Перейти к быстрым сценариям' }));
   } finally { if (root) await act(async () => root.unmount()); cleanup(); }
 });
 
@@ -124,7 +124,7 @@ test('mode limits reject only new zones, reannounce attempts, and allow deselect
       assert.equal(map().props.selectedZones.length, limit);
       await act(async () => map().props.onResetSelection());
       assert.deepEqual(map().props.selectedZones, []);
-      assert.ok(map().findByProps({ 'aria-label': 'Быстрые сценарии' }));
+      assert.ok(map().findByProps({ 'aria-label': 'Перейти к быстрым сценариям' }));
     } finally { if (root) await act(async () => root.unmount()); cleanup(); }
   }
 });

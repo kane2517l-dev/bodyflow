@@ -22,9 +22,13 @@ test('map reset clears zone and scenario while the scroll chip targets quick sce
     assert.equal(map().props.selectedZoneId, null);
     assert.equal(root.root.findAllByProps({ 'aria-label': 'Совет дня' }).length, 0);
     assert.equal(root.root.findAllByProps({ 'aria-label': 'Сбросить выбор зон' }).length, 0);
-    const chip = map().findByProps({ 'aria-label': 'Быстрые сценарии' });
+    const chip = map().findByProps({ 'aria-label': 'Перейти к быстрым сценариям' });
     assert.ok(chip);
-    assert.match(chip.props.className, /min-h-11/);
+    assert.match(chip.props.className, /\bh-11\b/);
+    assert.match(chip.props.className, /\bw-11\b/);
+    assert.equal(chip.props.title, 'Быстрые сценарии');
+    assert.equal(chip.findAllByType('svg').length, 1);
+    assert.equal(chip.children.filter(child => typeof child === 'string' && child.trim()).length, 0);
     assert.match(chip.parent.props.className, /sticky/);
     assert.match(chip.parent.props.className, /pointer-events-none/);
     assert.match(chip.props.className, /pointer-events-auto/);
@@ -37,12 +41,12 @@ test('map reset clears zone and scenario while the scroll chip targets quick sce
     assert.notEqual(map().props.selectedZoneId, null);
     const reset = map().findByProps({ 'aria-label': 'Сбросить выбор зон' });
     assert.match(reset.props.className, /absolute bottom-0 right-0/);
-    assert.equal(map().findAllByProps({ 'aria-label': 'Быстрые сценарии' }).length, 0);
+    assert.equal(map().findAllByProps({ 'aria-label': 'Перейти к быстрым сценариям' }).length, 0);
     assert.match(reset.parent.props.className, /pb-12/);
     await act(async () => root.root.findByProps({ 'aria-label': 'Сбросить выбор зон' }).props.onClick());
     assert.equal(map().props.selectedZoneId, null);
     assert.equal(root.root.findAllByProps({ 'aria-label': 'Сбросить выбор зон' }).length, 0);
-    assert.equal(map().findAllByProps({ 'aria-label': 'Быстрые сценарии' }).length, 1);
+    assert.equal(map().findAllByProps({ 'aria-label': 'Перейти к быстрым сценариям' }).length, 1);
     const scenario = QUICK_SCENARIOS.find(item => item.zoneId === 'neck-back');
     await act(async () => root.root.findByType(QuickScenarios).props.onSelectScenario(scenario));
     assert.equal(root.root.findByType(QuickScenarios).props.activeScenarioId, scenario.id);
@@ -77,7 +81,7 @@ test('scenario cue follows intersection visibility and selection, and disconnect
   try {
     await act(async () => { root = create(React.createElement(App), { createNodeMock: node => node.props.className?.includes('scroll-mt-14') ? target : null }); });
     const map = () => root.root.findByType(BodyMap);
-    const chip = () => map().findAllByProps({ 'aria-label': 'Быстрые сценарии' });
+    const chip = () => map().findAllByProps({ 'aria-label': 'Перейти к быстрым сценариям' });
     assert.equal(observers.length, 1);
     assert.equal(observers[0].target, target);
     assert.equal(observers[0].options.rootMargin, '-56px 0px 0px 0px');
@@ -117,7 +121,7 @@ test('scenario visibility falls back to scroll and viewport measurements without
   let root;
   try {
     await act(async () => { root = create(React.createElement(App), { createNodeMock: node => node.props.className?.includes('scroll-mt-14') ? target : null }); });
-    const chip = () => root.root.findByType(BodyMap).findAllByProps({ 'aria-label': 'Быстрые сценарии' });
+    const chip = () => root.root.findByType(BodyMap).findAllByProps({ 'aria-label': 'Перейти к быстрым сценариям' });
     assert.equal(chip().length, 1);
     top = 550;
     await act(async () => { for (const fn of listeners.get('scroll') ?? []) fn(); });
