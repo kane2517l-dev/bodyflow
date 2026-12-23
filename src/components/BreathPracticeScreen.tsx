@@ -33,6 +33,7 @@ interface BreathPracticeScreenProps {
   onChangeVoice: (enabled: boolean) => void;
   isSoundEnabled: boolean;
   cueSettings?: BreathCueSettingsProps;
+  musicPlayer?: { pause: () => void; resume: () => void; stop: () => void };
   isVibrationEnabled: boolean;
   isExitConfirmationOpen?: boolean;
   onComplete: (summary: {
@@ -79,6 +80,7 @@ export function BreathPracticeScreen({
   onChangeVoice,
   isSoundEnabled,
   cueSettings,
+  musicPlayer,
   isVibrationEnabled,
   isExitConfirmationOpen = false,
   onComplete,
@@ -204,6 +206,7 @@ export function BreathPracticeScreen({
       completedRef.current = true;
       finishedNaturallyRef.current = natural;
       breathCueEngine.close();
+      musicPlayer?.stop();
       if (natural && soundRef.current) playFinalBreathBowl();
       else closeBreathAudio();
       triggerVibrate([40, 60, 90], vibrationRef.current);
@@ -231,7 +234,7 @@ export function BreathPracticeScreen({
       else if (!cueSettings) playBreathPhaseBell(nextEntry.phase.kind);
     }
     triggerVibrate(18, vibrationRef.current);
-  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled, isCustom, cueSettings]);
+  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled, isCustom, cueSettings, musicPlayer]);
 
   const pausePractice = useCallback(() => {
     if (pausedRef.current || completedRef.current || isClosedRef.current) return;
@@ -243,8 +246,9 @@ export function BreathPracticeScreen({
     setIsPaused(true);
     closeBreathAudio();
     breathCueEngine.close();
+    musicPlayer?.pause();
     stopBreathVoice();
-  }, [settleTime, clearTransition, phase]);
+  }, [settleTime, clearTransition, phase, musicPlayer]);
 
   useEffect(() => {
     const onVisibility = () => { if (document.hidden) pausePractice(); };
@@ -273,8 +277,9 @@ export function BreathPracticeScreen({
       clearTransition();
       if (!finishedNaturallyRef.current) closeBreathAudio();
       breathCueEngine.close();
+      musicPlayer?.stop();
     };
-  }, [clearTransition]);
+  }, [clearTransition, musicPlayer]);
 
   useEffect(() => {
     if (!isVoiceEnabled) stopBreathVoice();
@@ -444,6 +449,7 @@ export function BreathPracticeScreen({
     }
     closeBreathAudio();
     breathCueEngine.close();
+    musicPlayer?.stop();
     stopBreathVoice();
     onExit();
   };
@@ -529,7 +535,7 @@ export function BreathPracticeScreen({
 
   const settingsPanel = cueSettings && <details className="rounded-xl border border-slate-200 bg-white text-left dark:border-slate-700 dark:bg-slate-900">
     <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Настроить подсказки</summary>
-    <BreathCueSettings value={cueSettings.value} stopPreviewSignal={isPaused} onChange={next => {
+    <BreathCueSettings value={cueSettings.value} music={cueSettings.music} stopPreviewSignal={isPaused} onChange={next => {
       if (isPreparing && isVoiceEnabled && !cueModeHasVoice(next.mode)) {
         stopBreathVoice();
         if (!isPaused) setIsPreparing(false);
@@ -543,6 +549,7 @@ export function BreathPracticeScreen({
       if (isExitConfirmationOpen || document.hidden) return;
       stopBreathVoice();
       if (isPaused && isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
+      if (isPaused) musicPlayer?.resume();
       pausedRef.current = false;
       setIsPaused(false);
       if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current, isCustom));
@@ -566,6 +573,7 @@ export function BreathPracticeScreen({
             <button type="button" onClick={() => {
               if (isPaused) {
                 if (isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
+                musicPlayer?.resume();
                 pausedRef.current = false;
                 setIsPaused(false);
               } else pausePractice();
@@ -731,6 +739,7 @@ export function BreathPracticeScreen({
               if (isPaused) {
                 if (isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
                 if (isVoiceEnabled) playBreathVoiceSequence(['practice-resume']);
+                musicPlayer?.resume();
                 pausedRef.current = false;
                 setIsPaused(false);
               } else {

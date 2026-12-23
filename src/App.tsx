@@ -112,6 +112,10 @@ import {
 } from './utils/silhouetteEvolution';
 import {
   MusicTrackId,
+  createBreathMusicPlayer,
+  loadBreathMusicPreferences,
+  saveBreathMusicPreferences,
+  type BreathMusicPreferences,
   getMusicTrackById,
   loadSelectedMusicTrackId,
   saveSelectedMusicTrackId,
@@ -271,6 +275,19 @@ export default function App() {
   const [isCustomBreath, setIsCustomBreath] = useState(false);
   const [breathPresetId, setBreathPresetId] = useState<BreathPresetId>(15);
   const [breathCuePreferences, setBreathCuePreferences] = useState(() => loadBreathCuePreferences(loadBreathVoiceEnabled()));
+  const [breathMusicPreferences, setBreathMusicPreferences] = useState(loadBreathMusicPreferences);
+  const breathMusicPlayer = useRef<ReturnType<typeof createBreathMusicPlayer> | null>(null);
+  useEffect(() => {
+    const player = createBreathMusicPlayer();
+    breathMusicPlayer.current = player;
+    player.configure(breathMusicPreferences, breathCuePreferences.mode);
+    return () => { player.dispose(); breathMusicPlayer.current = null; };
+  }, []);
+  const handleChangeBreathMusic = (next: BreathMusicPreferences) => {
+    breathMusicPlayer.current?.configure(next, breathCuePreferences.mode);
+    setBreathMusicPreferences(next);
+    saveBreathMusicPreferences(next);
+  };
   const isBreathVoice = cueModeHasVoice(breathCuePreferences.mode);
   const isBreathSound = cueModeHasSound(breathCuePreferences.mode);
   const [isBreathVibration, setIsBreathVibration] = useState(true);
@@ -388,6 +405,7 @@ export default function App() {
     if (activeTab === 'breath' && nextTab !== 'breath') {
       stopBreathVoice();
       breathCueEngine.close();
+      breathMusicPlayer.current?.stop();
       setBreathStep('setup');
     }
     if (nextTab === 'breath') {
@@ -409,6 +427,7 @@ export default function App() {
   const customStages = useMemo(() => customBreath ? buildCustomBreathStages(customBreath) : [], [customBreath]);
 
   const handleStartCustomBreath = (config: CustomBreathConfig) => {
+    breathMusicPlayer.current?.start(selectedMusicTrack.url);
     unlockBreathAudio();
     if (isBreathSound) breathCueEngine.unlock();
     stopBreathVoice();
@@ -421,6 +440,7 @@ export default function App() {
   };
 
   const handleChangeBreathCues = (next: BreathCuePreferences) => {
+    breathMusicPlayer.current?.configure(breathMusicPreferences, next.mode);
     if (!cueModeHasVoice(next.mode)) stopBreathVoice();
     if (!cueModeHasSound(next.mode)) { breathCueEngine.close(); if (breathStep === 'practice') closeBreathAudio(); }
     else if (breathStep === 'practice') { breathCueEngine.unlock(); unlockBreathAudio(); }
@@ -444,6 +464,7 @@ export default function App() {
   };
 
   const handleStartBreath = () => {
+    breathMusicPlayer.current?.start(selectedMusicTrack.url);
     setIsCustomBreath(false);
     unlockBreathAudio();
     if (isBreathSound) breathCueEngine.unlock();
@@ -465,6 +486,7 @@ export default function App() {
     if (breathStep !== 'intro') return;
     introMountedRef.current = true;
     const pauseIntro = () => {
+      breathMusicPlayer.current?.pause();
       stopBreathVoice();
       if (introTimerRef.current !== null) clearTimeout(introTimerRef.current);
       introTimerRef.current = null;
@@ -897,17 +919,17 @@ export default function App() {
                         onChangePreset={setBreathPresetId}
                         onChangeVoice={handleChangeBreathVoice}
                         onChangeSound={enabled => handleChangeBreathCues({ ...breathCuePreferences, mode: cueModeFromFlags(isBreathVoice, enabled) })}
-                        cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues }}
+                        cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues, music: { value: breathMusicPreferences, onChange: handleChangeBreathMusic } }}
                         onChangeVibration={setIsBreathVibration}
                         onStart={handleStartBreath}
                         onCustomRhythm={() => setBreathStep('custom-setup')}
                       />
                     )}
                     {breathStep === 'custom-setup' && (
-                      <CustomBreathSetup cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues }} initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onClose={() => applyModeChange('sos')} onStart={handleStartCustomBreath} />
+                      <CustomBreathSetup cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues, music: { value: breathMusicPreferences, onChange: handleChangeBreathMusic } }} initial={customBreath ?? undefined} onBack={() => setBreathStep('setup')} onClose={() => applyModeChange('sos')} onStart={handleStartCustomBreath} />
                     )}
                     {breathStep === 'intro' && (
-                      <BreathIntroScreen onSkip={finishIntro} onExit={() => { cancelIntro(); breathCueEngine.close(); setBreathStep('setup'); }} />
+                      <BreathIntroScreen onSkip={() => { breathMusicPlayer.current?.resume(); finishIntro(); }} onExit={() => { cancelIntro(); breathCueEngine.close(); breathMusicPlayer.current?.stop(); setBreathStep('setup'); }} />
                     )}
                     {breathStep === 'practice' && (
                       <BreathPracticeScreen
@@ -917,7 +939,8 @@ export default function App() {
                         isVoiceEnabled={isBreathVoice}
                         onChangeVoice={handleChangeBreathVoice}
                         isSoundEnabled={isBreathSound}
-                        cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues }}
+                        cueSettings={{ value: breathCuePreferences, onChange: handleChangeBreathCues, music: { value: breathMusicPreferences, onChange: handleChangeBreathMusic } }}
+                        musicPlayer={breathMusicPlayer.current ?? undefined}
                         isVibrationEnabled={isBreathVibration}
                         isExitConfirmationOpen={pendingBreathTab !== null}
                         onComplete={(summary) => {

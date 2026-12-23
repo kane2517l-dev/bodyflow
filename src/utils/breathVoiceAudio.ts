@@ -1,3 +1,4 @@
+import { setBreathAudioActivity } from './breathAudioActivity';
 import type { BreathFlatPhase, BreathStageKind } from './breathwork';
 
 // The supplied Cloudinary delivery URL uses root-level public IDs, not a breath-voice folder.
@@ -71,6 +72,7 @@ export function getBreathVoiceGeneration(): number { return generation; }
 export function stopBreathVoice(expectedGeneration?: number): void {
   if (expectedGeneration !== undefined && expectedGeneration !== generation) return;
   generation += 1;
+  setBreathAudioActivity('voice', false);
   introActive = false;
   pendingPhase = null;
   if (timeoutId !== null) clearTimeout(timeoutId);
@@ -121,6 +123,7 @@ export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro =
     const next = () => {
       if (settled || generation !== token) return;
       settled = true;
+      setBreathAudioActivity('voice', false);
       if (timeoutId !== null) clearTimeout(timeoutId);
       timeoutId = null;
       audio.onended = null;
@@ -138,6 +141,7 @@ export function playBreathVoiceSequence(clips: BreathVoiceClip[], protectIntro =
     };
     audio.onplaying = () => {
       if (generation !== token || settled) return;
+      setBreathAudioActivity('voice', true);
       if (timeoutId !== null) clearTimeout(timeoutId);
       const durationMs = Number.isFinite(audio.duration) && audio.duration > 0
         ? Math.min(MAX_PLAYBACK_MS, Math.max(5000, audio.duration * 1000 + 3000))

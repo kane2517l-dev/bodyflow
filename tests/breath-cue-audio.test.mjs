@@ -118,6 +118,8 @@ test('app shares persisted cue settings between breath setup and custom rhythm',
   const { ModeTabs } = await import('../src/components/ModeTabs.tsx');
   const { BreathSetupScreen } = await import('../src/components/BreathSetupScreen.tsx');
   const { CustomBreathSetup } = await import('../src/components/CustomBreathSetup.tsx');
+  const music = [];
+  globalThis.Audio = class { volume = 1; currentTime = 0; constructor(url) { this.src = url; music.push(this); } setAttribute() {} play() { this.played = true; return Promise.resolve(); } pause() { this.paused = true; } };
   try {
     await act(async () => { root = create(React.createElement(App)); });
     await act(async () => root.root.findByType(ModeTabs).props.onChange('breath'));
@@ -133,5 +135,43 @@ test('app shares persisted cue settings between breath setup and custom rhythm',
     assert.equal(setup().props.isVoiceEnabled, false);
     assert.equal(setup().props.isSoundEnabled, false);
     assert.deepEqual(loadBreathCuePreferences(), { mode: 'silent', preset: 'zen' });
+    await act(async () => setup().props.cueSettings.music.onChange({ enabled: true, baseVolume: 0.3 }));
+    await act(async () => setup().props.onCustomRhythm());
+    assert.deepEqual(root.root.findByType(CustomBreathSetup).props.cueSettings.music.value, { enabled: true, baseVolume: 0.3 });
+    await act(async () => root.root.findByType(CustomBreathSetup).props.onStart({ inhale: 5, holdIn: 5, exhale: 5, holdOut: 5, mode: 'rounds', minutes: 5, rounds: 1 }));
+    assert.equal(music.length, 1);
+    assert.equal(music[0].played, true);
+    assert.equal(root.root.findByType(BreathPracticeScreen).props.cueSettings.music.value.enabled, true);
+    await act(async () => root.root.findByType(BreathPracticeScreen).props.onExit());
+    assert.equal(music[0].paused, true);
+  } finally { if (root) await act(async () => root.unmount()); delete globalThis.Audio; env.cleanup(); }
+});
+
+test('practice pauses, resumes, and stops its own music with the timer', async () => {
+  const env = environment(); let root;
+  const actions = [];
+  const player = { pause() { actions.push('pause'); }, resume() { actions.push('resume'); }, stop() { actions.push('stop'); } };
+  try {
+    const stages = buildCustomBreathStages({ inhale: 5, holdIn: 5, exhale: 5, holdOut: 5, mode: 'rounds', minutes: 5, rounds: 1 });
+    await act(async () => { root = create(React.createElement(BreathPracticeScreen, { isCustom: true, stages, isVoiceEnabled: false, onChangeVoice() {}, isSoundEnabled: false, musicPlayer: player, isVibrationEnabled: false, onComplete() {}, onExit() {} })); });
+    const button = label => root.root.findAllByType('button').find(item => item.children.includes(label) || item.findAllByType('span').some(span => span.children.includes(label)));
+    await act(async () => button('Пауза').props.onClick());
+    await act(async () => button('Продолжить').props.onClick());
+    await act(async () => root.root.findByProps({ 'aria-label': 'Завершить практику' }).props.onClick());
+    assert.deepEqual(actions.slice(0, 3), ['pause', 'resume', 'stop']);
+    await act(async () => root.unmount()); root = null;
+    assert.equal(actions.at(-1), 'stop');
+  } finally { if (root) await act(async () => root.unmount()); env.cleanup(); }
+});
+
+test('natural completion stops breath music', async () => {
+  const env = environment(); let root; let stopped = 0; let completed = 0;
+  const base = buildCustomBreathStages({ inhale: 1, holdIn: 0, exhale: 0, holdOut: 0, mode: 'rounds', minutes: 1, rounds: 1 })[0];
+  const stages = [{ ...base, cycles: [{ rounds: 1, phases: [{ kind: 'inhale', command: 'ВДОХ', durationSec: 0.01 }] }] }];
+  try {
+    await act(async () => { root = create(React.createElement(BreathPracticeScreen, { isCustom: true, stages, isVoiceEnabled: false, onChangeVoice() {}, isSoundEnabled: false, musicPlayer: { pause() {}, resume() {}, stop() { stopped++; } }, isVibrationEnabled: false, onComplete() { completed++; }, onExit() {} })); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    assert.equal(completed, 1);
+    assert.ok(stopped >= 1);
   } finally { if (root) await act(async () => root.unmount()); env.cleanup(); }
 });
