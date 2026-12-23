@@ -1,3 +1,5 @@
+import { BreathCueSettings, type BreathCueSettingsProps } from './BreathCueSettings';
+import { breathCueEngine, cueModeHasVoice, cuePhaseForKind } from '../utils/breathCueAudio';
 import { BreathVoiceToggle } from './BreathVoiceToggle';
 import { getBreathPreparationImages } from '../utils/breathPreparationImages';
 import { BreathStageIllustration } from './BreathStageIllustration';
@@ -30,6 +32,7 @@ interface BreathPracticeScreenProps {
   isVoiceEnabled: boolean;
   onChangeVoice: (enabled: boolean) => void;
   isSoundEnabled: boolean;
+  cueSettings?: BreathCueSettingsProps;
   isVibrationEnabled: boolean;
   isExitConfirmationOpen?: boolean;
   onComplete: (summary: {
@@ -75,6 +78,7 @@ export function BreathPracticeScreen({
   isVoiceEnabled,
   onChangeVoice,
   isSoundEnabled,
+  cueSettings,
   isVibrationEnabled,
   isExitConfirmationOpen = false,
   onComplete,
@@ -199,6 +203,7 @@ export function BreathPracticeScreen({
     if (flatIndex >= flatPhases.length - 1) {
       completedRef.current = true;
       finishedNaturallyRef.current = natural;
+      breathCueEngine.close();
       if (natural && soundRef.current) playFinalBreathBowl();
       else closeBreathAudio();
       triggerVibrate([40, 60, 90], vibrationRef.current);
@@ -223,10 +228,10 @@ export function BreathPracticeScreen({
     setSecondsLeftInPhase(nextEntry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) {
       if (nextEntry.stageIndex !== currentEntry.stageIndex) playBreathBowl(false);
-      else playBreathPhaseBell(nextEntry.phase.kind);
+      else if (!cueSettings) playBreathPhaseBell(nextEntry.phase.kind);
     }
     triggerVibrate(18, vibrationRef.current);
-  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled, isCustom]);
+  }, [flatPhases, flatIndex, onComplete, recordPhase, clearTransition, isVoiceEnabled, isCustom, cueSettings]);
 
   const pausePractice = useCallback(() => {
     if (pausedRef.current || completedRef.current || isClosedRef.current) return;
@@ -237,6 +242,7 @@ export function BreathPracticeScreen({
     if (phase) setSecondsLeftInPhase(Math.max(0, Math.ceil(phase.durationSec - phaseElapsedMsRef.current / 1000)));
     setIsPaused(true);
     closeBreathAudio();
+    breathCueEngine.close();
     stopBreathVoice();
   }, [settleTime, clearTransition, phase]);
 
@@ -266,12 +272,23 @@ export function BreathPracticeScreen({
       });
       clearTransition();
       if (!finishedNaturallyRef.current) closeBreathAudio();
+      breathCueEngine.close();
     };
   }, [clearTransition]);
 
   useEffect(() => {
     if (!isVoiceEnabled) stopBreathVoice();
   }, [isVoiceEnabled]);
+
+  // Sound only at phase boundaries, not on timer ticks or resume.
+  const lastCueRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!cueSettings || !isSoundEnabled) { lastCueRef.current = null; return; }
+    if (isPreparing || isPaused || isExitConfirmationOpen || !phase || lastCueRef.current === flatIndex) return;
+    lastCueRef.current = flatIndex;
+    const cue = cuePhaseForKind(phase.kind);
+    if (cue) breathCueEngine.play(cue, cueSettings.value.preset);
+  }, [cueSettings, isSoundEnabled, isPreparing, isPaused, isExitConfirmationOpen, phase, flatIndex]);
 
   // No phase clock, pulse or first command starts until this stage introduction ends.
   useEffect(() => {
@@ -426,6 +443,7 @@ export function BreathPracticeScreen({
       lock.release().catch(() => {});
     }
     closeBreathAudio();
+    breathCueEngine.close();
     stopBreathVoice();
     onExit();
   };
@@ -509,11 +527,22 @@ export function BreathPracticeScreen({
     onChangeVoice(enabled);
   };
 
+  const settingsPanel = cueSettings && <details className="rounded-xl border border-slate-200 bg-white text-left dark:border-slate-700 dark:bg-slate-900">
+    <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Настроить подсказки</summary>
+    <BreathCueSettings value={cueSettings.value} stopPreviewSignal={isPaused} onChange={next => {
+      if (isPreparing && isVoiceEnabled && !cueModeHasVoice(next.mode)) {
+        stopBreathVoice();
+        if (!isPaused) setIsPreparing(false);
+      }
+      cueSettings.onChange(next);
+    }} />
+  </details>;
+
   if (isPreparing) {
     const startNow = () => {
       if (isExitConfirmationOpen || document.hidden) return;
       stopBreathVoice();
-      if (isPaused && isSoundEnabled) unlockBreathAudio();
+      if (isPaused && isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
       pausedRef.current = false;
       setIsPaused(false);
       if (isVoiceEnabled) playBreathPhaseVoice(getBreathPhaseVoice(current, isCustom));
@@ -526,6 +555,7 @@ export function BreathPracticeScreen({
             <BreathVoiceToggle enabled={isVoiceEnabled} onChange={handleVoiceChange} />
             <button type="button" onClick={handleClose} aria-label="Завершить практику" className="rounded-full px-3 py-1.5 text-sm font-bold text-slate-600 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">✕</button>
           </div>
+          {settingsPanel}
           <div className="flex-1 flex flex-col items-center justify-center gap-2 py-2">
             <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Подготовка к этапу {stage.number} из 6</p>
             <h2 className="max-w-sm text-xl sm:text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100">{stage.title}</h2>
@@ -535,7 +565,7 @@ export function BreathPracticeScreen({
           <div className="w-full max-w-sm mx-auto flex gap-2 pt-2">
             <button type="button" onClick={() => {
               if (isPaused) {
-                if (isSoundEnabled) unlockBreathAudio();
+                if (isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
                 pausedRef.current = false;
                 setIsPaused(false);
               } else pausePractice();
@@ -560,6 +590,7 @@ export function BreathPracticeScreen({
     <div className="flex-1 flex flex-col min-h-0">
       {/* Top: session progress + stage info */}
       <header className="shrink-0 px-4 pt-5 pb-3">
+        {settingsPanel}
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
             {isCustom ? `Круг ${stage.cycles.slice(0, current.cycleIndex).reduce((sum, cycle) => sum + cycle.rounds, 0) + current.cycleRound} из ${stage.cycles.reduce((sum, cycle) => sum + cycle.rounds, 0)}` : `Этап ${stageNumber}/6 • Круг ${current.cycleRound} из ${current.cycleRounds}`}
@@ -698,7 +729,7 @@ export function BreathPracticeScreen({
             type="button"
             onClick={() => {
               if (isPaused) {
-                if (isSoundEnabled) unlockBreathAudio();
+                if (isSoundEnabled) { unlockBreathAudio(); if (cueSettings) breathCueEngine.unlock(); }
                 if (isVoiceEnabled) playBreathVoiceSequence(['practice-resume']);
                 pausedRef.current = false;
                 setIsPaused(false);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus, Minus, Trash2, X } from 'lucide-react';
 import { CustomBreathConfig, DEFAULT_CUSTOM_BREATH, isValidCustomBreath, loadCustomBreathPresets, saveCustomBreathPresets } from '../utils/customBreath';
+import { BreathCueSettings, type BreathCueSettingsProps } from './BreathCueSettings';
 import { formatBreathTime } from '../utils/breathwork';
 
 type NumericKey = 'inhale' | 'holdIn' | 'exhale' | 'holdOut' | 'minutes' | 'rounds';
@@ -12,7 +13,7 @@ const fields: { key: NumericKey; label: string }[] = [
 const presets = [[5, 5, 5, 5], [4, 7, 8, 0], [10, 10, 10, 10]];
 const button = 'rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400';
 
-export function CustomBreathSetup({ initial, onBack, onClose, onStart }: { initial?: CustomBreathConfig; onBack: () => void; onClose: () => void; onStart: (config: CustomBreathConfig) => void }) {
+export function CustomBreathSetup({ initial, onBack, onClose, onStart, cueSettings }: { initial?: CustomBreathConfig; onBack: () => void; onClose: () => void; onStart: (config: CustomBreathConfig) => void; cueSettings?: BreathCueSettingsProps }) {
   const [draft, setDraft] = useState<Draft>(initial ?? DEFAULT_CUSTOM_BREATH);
   const [saved, setSaved] = useState(loadCustomBreathPresets);
   const [message, setMessage] = useState('');
@@ -85,6 +86,7 @@ export function CustomBreathSetup({ initial, onBack, onClose, onStart }: { initi
                 <div className="mt-1.5 flex items-center justify-between gap-2"><span className="text-sm font-semibold">{draft.mode === 'time' ? 'Минуты' : 'Круги'}</span>{numberInput(draft.mode === 'time' ? 'minutes' : 'rounds', 1, draft.mode === 'time' ? 120 : 300, draft.mode === 'time' ? 'Минуты' : 'Круги')}</div>
                 <p className="mt-1 text-xs leading-snug text-slate-600 dark:text-slate-400">{valid ? draft.mode === 'time' ? `Примерно ${(config.minutes * 60 / cycle).toFixed(1)} кругов; последний может быть неполным.` : `Итоговое время: ${formatBreathTime(config.rounds * cycle)}.` : 'Укажите целые числа: фазы 0–120 с, минуты 1–120, круги 1–300. Хотя бы одна фаза должна быть больше нуля.'}</p>
               </section>
+              {cueSettings && <BreathCueSettings {...cueSettings} />}
               <section aria-label="Сохранённые ритмы">
                 <div className="flex items-center justify-between gap-2"><h2 className="text-[11px] uppercase font-bold tracking-wide text-slate-600 dark:text-slate-400">Мои пресеты</h2><button type="button" disabled={!valid} onClick={() => { if (!valid) return; const next = [config, ...saved.filter(item => JSON.stringify(item) !== JSON.stringify(config))].slice(0, 10); if (saveCustomBreathPresets(next)) { setSaved(next); setMessage('Пресет сохранён на устройстве'); } else setMessage('Не удалось сохранить пресет: хранилище недоступно.'); }} className={`${button} min-h-11 px-3 text-xs font-bold disabled:opacity-40`}>Сохранить</button></div>
                 {saved.map((item, index) => <div key={`${JSON.stringify(item)}-${index}`} className="mt-1.5 flex items-center gap-2"><button type="button" onClick={() => { setDraft(item); setMessage(''); }} className={`${button} min-h-11 min-w-0 flex-1 px-3 py-2 text-left text-xs font-semibold`}>{[item.inhale, item.holdIn, item.exhale, item.holdOut].join('·')} — {item.mode === 'time' ? `${item.minutes} мин` : `${item.rounds} кругов`}</button><button type="button" aria-label={`Удалить пресет ${index + 1}`} onClick={() => { const next = saved.filter((_, i) => i !== index); if (saveCustomBreathPresets(next)) setSaved(next); else setMessage('Не удалось изменить пресеты: хранилище недоступно.'); }} className={`${button} h-11 w-11 inline-flex items-center justify-center`}><Trash2 className="w-4 h-4" /></button></div>)}
