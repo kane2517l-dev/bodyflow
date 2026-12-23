@@ -1,8 +1,9 @@
+import { setBreathAudioActivity } from './breathAudioActivity';
 import type { BreathPhaseKind } from './breathwork';
 
 export type BreathCueMode = 'voice-sounds' | 'sounds' | 'voice' | 'silent';
 export type BreathCuePreset = 'bowls' | 'wave' | 'zen';
-export type CuePhase = 'inhale' | 'hold-in' | 'exhale' | 'hold-out';
+export type CuePhase = 'inhale' | 'hold-in' | 'exhale' | 'hold-out' | 'rest';
 export interface BreathCuePreferences { mode: BreathCueMode; preset: BreathCuePreset }
 export const BREATH_CUE_STORAGE_KEY = 'bodyflow_breath_cues_v1';
 const modes: BreathCueMode[] = ['voice-sounds', 'sounds', 'voice', 'silent'];
@@ -27,14 +28,18 @@ export function cuePhaseForKind(kind: BreathPhaseKind): CuePhase | null {
   if (kind === 'exhale' || kind.startsWith('nadi-exhale')) return 'exhale';
   if (kind === 'hold-in' || kind.startsWith('nadi-hold')) return 'hold-in';
   if (kind === 'hold-out') return 'hold-out';
+  if (kind === 'recovery') return 'rest';
   return null;
 }
 
 /** Independent cue output; it never changes background music volume. */
-export function createBreathCueEngine() {
+export function createBreathCueEngine(onActivity?: (active: boolean) => void) {
   let context: AudioContext | null = null;
   const active = new Set<AudioScheduledSourceNode>();
+  let cueGeneration = 0;
   const stop = () => {
+    cueGeneration++;
+    onActivity?.(false);
     for (const source of active) { try { source.stop(); } catch { /* already stopped */ } }
     active.clear();
   };
@@ -60,7 +65,7 @@ export function createBreathCueEngine() {
     try {
       const now = c.currentTime;
       const duration = preset === 'zen' ? 0.32 : preset === 'wave' ? 0.85 : 1.15;
-      const pitch: Record<CuePhase, [number, number]> = { inhale: [330, 480], 'hold-in': [520, 520], exhale: [420, 270], 'hold-out': [220, 200] };
+      const pitch: Record<CuePhase, [number, number]> = { inhale: [330, 480], 'hold-in': [520, 520], exhale: [420, 270], 'hold-out': [220, 200], rest: [280, 260] };
       const [from, to] = pitch[phase];
       const osc = c.createOscillator();
       const gain = c.createGain();
@@ -71,8 +76,10 @@ export function createBreathCueEngine() {
       gain.gain.exponentialRampToValueAtTime(preset === 'zen' ? 0.045 : preset === 'wave' ? 0.035 : 0.06, now + (preset === 'zen' ? 0.01 : 0.12));
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain); gain.connect(c.destination); active.add(osc);
-      osc.onended = () => { active.delete(osc); osc.disconnect(); gain.disconnect(); };
+      const generation = cueGeneration;
+      osc.onended = () => { active.delete(osc); osc.disconnect(); gain.disconnect(); if (generation === cueGeneration) onActivity?.(false); };
       osc.start(now); osc.stop(now + duration + 0.02);
+      onActivity?.(true);
       if (preset === 'bowls') {
         const partial = c.createOscillator(); const partialGain = c.createGain();
         partial.type = 'sine';
@@ -101,4 +108,4 @@ export function createBreathCueEngine() {
   };
   return { unlock, play, stop, close };
 }
-export const breathCueEngine = createBreathCueEngine();
+export const breathCueEngine = createBreathCueEngine(active => setBreathAudioActivity('cue', active));

@@ -1,16 +1,18 @@
 import { useEffect, useRef } from 'react';
+import { getBreathMusicBalanceLabel, type BreathMusicPreferences } from '../utils/music';
 import { createBreathCueEngine, type BreathCueMode, type BreathCuePreferences, type BreathCuePreset, type CuePhase } from '../utils/breathCueAudio';
 
 export interface BreathCueSettingsProps {
   value: BreathCuePreferences;
   onChange: (value: BreathCuePreferences) => void;
   stopPreviewSignal?: boolean;
+  music?: { value: BreathMusicPreferences; onChange: (value: BreathMusicPreferences) => void };
 }
 const modes: [BreathCueMode, string][] = [['voice-sounds', 'Голос + звуки'], ['sounds', 'Только звуки'], ['voice', 'Только голос'], ['silent', 'Тишина']];
 const presets: [BreathCuePreset, string][] = [['bowls', 'Чаши'], ['wave', 'Волна'], ['zen', 'Дзен-клик']];
-const phases: [CuePhase, string][] = [['inhale', 'Вдох'], ['hold-in', 'Задержка вдох'], ['exhale', 'Выдох'], ['hold-out', 'Задержка выдох']];
+const phases: [CuePhase, string][] = [['inhale', 'Вдох'], ['hold-in', 'Задержка вдох'], ['exhale', 'Выдох'], ['hold-out', 'Задержка выдох'], ['rest', 'Спокойный отдых']];
 const control = 'min-h-11 rounded-xl border px-2 py-1 text-xs font-semibold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 aria-pressed:border-orange-600 aria-pressed:bg-orange-100 aria-pressed:text-orange-950 dark:aria-pressed:bg-orange-500/20 dark:aria-pressed:text-orange-100 border-slate-300 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
-export function BreathCueSettings({ value, onChange, stopPreviewSignal }: BreathCueSettingsProps) {
+export function BreathCueSettings({ value, onChange, stopPreviewSignal, music }: BreathCueSettingsProps) {
   const preview = useRef<ReturnType<typeof createBreathCueEngine> | null>(null);
   if (!preview.current) preview.current = createBreathCueEngine();
   useEffect(() => { const engine = preview.current; return () => engine?.close(); }, []);
@@ -18,6 +20,11 @@ export function BreathCueSettings({ value, onChange, stopPreviewSignal }: Breath
   return <section aria-label="Подсказки дыхания" className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70">
     <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Подсказки дыхания</p>
     <div role="group" aria-label="Режим подсказок" className="grid grid-cols-2 gap-1.5">{modes.map(([mode, label]) => <button key={mode} type="button" aria-pressed={value.mode === mode} onClick={() => { preview.current?.stop(); onChange({ ...value, mode }); }} className={control}>{label}</button>)}</div>
+    {music && <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800">
+      <button type="button" role="switch" aria-checked={music.value.enabled} onClick={() => music.onChange({ ...music.value, enabled: !music.value.enabled })} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg text-left text-sm font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:text-slate-100"><span>Фоновая музыка</span><span aria-hidden="true" className={`rounded-full px-2 py-1 text-xs ${music.value.enabled ? 'bg-orange-700 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100'}`}>{music.value.enabled ? 'Вкл' : 'Выкл'}</span></button>
+      <p className="text-xs text-slate-600 dark:text-slate-300">{getBreathMusicBalanceLabel(value.mode)}{value.mode === 'silent' ? ' · тишина относится к подсказкам' : ''}</p>
+      {music.value.enabled && <label className="mt-2 block text-xs font-semibold text-slate-700 dark:text-slate-200">Громкость музыки · {Math.round(music.value.baseVolume * 100)}%<input type="range" aria-label="Громкость фоновой музыки" min="0" max="100" step="5" value={Math.round(music.value.baseVolume * 100)} onChange={event => music.onChange({ ...music.value, baseVolume: Number(event.target.value) / 100 })} className="mt-1 block h-10 w-full accent-orange-700" /></label>}
+    </div>}
     <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Звучание фаз</p>
     <div role="group" aria-label="Звуковой пресет" className="grid grid-cols-3 gap-1.5">{presets.map(([preset, label]) => <button key={preset} type="button" aria-pressed={value.preset === preset} onClick={() => { preview.current?.stop(); onChange({ ...value, preset }); }} className={control}>{label}</button>)}</div>
     <p className="text-xs text-slate-600 dark:text-slate-300">Проверить звуки: выберите фазу</p>
