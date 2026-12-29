@@ -1,3 +1,5 @@
+import { normalizeBreathPhase } from './breathPhase';
+
 export type BreathPresetId = 10 | 15 | 20 | 30;
 
 export interface BreathPreset {
@@ -375,7 +377,7 @@ export function getStageTotalSec(stage: BreathStage): number {
   return stage.cycles.reduce(
     (sum, cycle) =>
       sum +
-      cycle.rounds * cycle.phases.reduce((p, phase) => p + phase.durationSec, 0),
+      cycle.rounds * cycle.phases.reduce((p, phase) => p + (Number.isFinite(phase.durationSec) ? Math.max(0, phase.durationSec) : 0), 0),
     0
   );
 }
@@ -392,12 +394,8 @@ export function formatBreathTime(totalSec: number): string {
 }
 
 export function isHoldPhase(kind: BreathPhaseKind): boolean {
-  return (
-    kind === 'hold-in' ||
-    kind === 'hold-out' ||
-    kind === 'nadi-hold-left' ||
-    kind === 'nadi-hold-right'
-  );
+  const action = normalizeBreathPhase(kind);
+  return action === 'hold-in' || action === 'hold-out';
 }
 
 /** Flattened runtime view of the whole session for the practice screen */
@@ -419,6 +417,7 @@ export function flattenBreathSession(
     stage.cycles.forEach((cycle, cycleIndex) => {
       for (let round = 1; round <= cycle.rounds; round++) {
         cycle.phases.forEach((phase, phaseIndexInCycle) => {
+          if (!Number.isFinite(phase.durationSec) || phase.durationSec <= 0) return;
           flat.push({
             stageIndex,
             stage,

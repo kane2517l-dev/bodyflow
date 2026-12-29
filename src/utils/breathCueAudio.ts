@@ -1,5 +1,6 @@
 import { setBreathAudioActivity } from './breathAudioActivity';
 import type { BreathPhaseKind } from './breathwork';
+import { normalizeBreathPhase } from './breathPhase';
 
 export type BreathCueMode = 'voice-sounds' | 'sounds' | 'voice' | 'silent';
 export type BreathCuePreset = 'bowls' | 'wave' | 'zen';
@@ -24,12 +25,9 @@ export function saveBreathCuePreferences(value: BreathCuePreferences): void {
   try { window.localStorage.setItem(BREATH_CUE_STORAGE_KEY, JSON.stringify(value)); } catch { /* Storage may be unavailable. */ }
 }
 export function cuePhaseForKind(kind: BreathPhaseKind): CuePhase | null {
-  if (kind === 'inhale' || kind.startsWith('nadi-inhale')) return 'inhale';
-  if (kind === 'exhale' || kind.startsWith('nadi-exhale')) return 'exhale';
-  if (kind === 'hold-in' || kind.startsWith('nadi-hold')) return 'hold-in';
-  if (kind === 'hold-out') return 'hold-out';
-  if (kind === 'recovery') return 'rest';
-  return null;
+  const action = normalizeBreathPhase(kind);
+  if (action === 'active' || kind === 'silence') return null;
+  return action === 'rest' ? 'rest' : action;
 }
 
 /** Independent cue output; it never changes background music volume. */

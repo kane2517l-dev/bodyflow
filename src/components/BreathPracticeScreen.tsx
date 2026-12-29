@@ -4,8 +4,9 @@ import { BreathVoiceToggle } from './BreathVoiceToggle';
 import { getBreathPreparationImages } from '../utils/breathPreparationImages';
 import { BreathStageIllustration } from './BreathStageIllustration';
 import { getBreathStageVoice, getBreathPhaseVoice, playBreathVoiceSequence, playBreathPhaseVoice, stopBreathVoice, getBreathVoiceGeneration } from '../utils/breathVoiceAudio';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useAnimationControls } from 'motion/react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { motion, useMotionValue } from 'motion/react';
+import { getBreathSphereScale } from '../utils/breathPhase';
 import { Pause, Play, ChevronDown, ChevronUp, Info, SkipBack, SkipForward, X } from 'lucide-react';
 import {
   BreathStage,
@@ -109,7 +110,8 @@ export function BreathPracticeScreen({
   const activeSinceRef = useRef<number | null>(null);
   const phaseTransitionRef = useRef<number | null>(null);
   const finishedNaturallyRef = useRef(false);
-  const sphereControls = useAnimationControls();
+  const sphereScale = useMotionValue(getBreathSphereScale(flatPhases[0]?.phase.kind ?? 'recovery', 0, flatPhases[0]?.phase.durationSec ?? 0));
+  const lastCueRef = useRef<number | null>(null);
   const voiceRef = useRef(isVoiceEnabled);
   voiceRef.current = isVoiceEnabled;
   const soundRef = useRef(isSoundEnabled);
@@ -188,7 +190,7 @@ export function BreathPracticeScreen({
       holdStatsRef.current.total += elapsed;
     }
     if (!completed) cycleIntactRef.current = false;
-    if (current && current.phaseIndexInCycle === current.stage.cycles[current.cycleIndex].phases.length - 1) {
+    if (current && current.stage.cycles[current.cycleIndex].phases.slice(current.phaseIndexInCycle + 1).every(item => !Number.isFinite(item.durationSec) || item.durationSec <= 0)) {
       if (completed && cycleIntactRef.current && (isCustom ? !current.stage.cycles[current.cycleIndex].isPartial : current.cycleRound === current.cycleRounds)) circlesCompletedRef.current += 1;
       cycleIntactRef.current = true;
     }
@@ -286,7 +288,6 @@ export function BreathPracticeScreen({
   }, [isVoiceEnabled]);
 
   // Sound only at phase boundaries, not on timer ticks or resume.
-  const lastCueRef = useRef<number | null>(null);
   useEffect(() => {
     if (!cueSettings || !isSoundEnabled) { lastCueRef.current = null; return; }
     if (isPreparing || isPaused || isExitConfirmationOpen || !phase || lastCueRef.current === flatIndex) return;
@@ -466,6 +467,7 @@ export function BreathPracticeScreen({
     stopBreathVoice();
     setIsPreparing(true);
     setPreparationKey(key => key + 1);
+    lastCueRef.current = null;
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) playBreathBowl(false);
@@ -491,6 +493,7 @@ export function BreathPracticeScreen({
     stopBreathVoice();
     setIsPreparing(true);
     setPreparationKey(key => key + 1);
+    lastCueRef.current = null;
     setFlatIndex(target);
     setSecondsLeftInPhase(entry.phase.durationSec);
     if (soundRef.current && !pausedRef.current) playBreathBowl(false);
@@ -502,25 +505,23 @@ export function BreathPracticeScreen({
     setIsTechniqueOpen(false);
   }, [stageKey]);
 
-  const animatedSeconds = phase && (isHoldPhase(phase.kind) || phase.kind === 'kapalabhati' || phase.kind === 'bhastrika') ? null : secondsLeftInPhase;
-  useEffect(() => {
-    if (isPreparing || isPaused || isExitConfirmationOpen || !phase) {
-      sphereControls.stop();
-      return;
-    }
-    const elapsed = phase.durationSec - (animatedSeconds ?? phase.durationSec);
-    const t = Math.min(1, elapsed / Math.max(1, phase.durationSec));
-    const expand = phase.kind === 'inhale' || phase.kind.startsWith('nadi-inhale');
-    const shrink = phase.kind === 'exhale' || phase.kind.startsWith('nadi-exhale');
-    const hold = isHoldPhase(phase.kind);
-    const active = phase.kind === 'kapalabhati' || phase.kind === 'bhastrika';
-    void sphereControls.start(active
-      ? { scale: [0.85, 0.95, 0.85], transition: { duration: 1, repeat: Infinity, ease: 'easeInOut' } }
-      : hold
-        ? { scale: [1, 1.015, 1], transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } }
-        : { scale: expand ? 0.62 + 0.38 * t : shrink ? 1 - 0.38 * t : 0.82,
-            transition: { duration: 1, ease: 'easeInOut' } });
-  }, [sphereControls, isPreparing, isPaused, isExitConfirmationOpen, phase, animatedSeconds]);
+  // Sample the very same active-only monotonic clock as the timer, not the
+  // rounded seconds label. Each phase starts at its own exact endpoint, even
+  // after skipping a zero-length phase or jumping back to a stage. Set the
+  // new endpoint before paint, so the previous phase cannot flash through.
+  useLayoutEffect(() => {
+    if (!phase) return;
+    let frame: number | null = null;
+    const running = !isPreparing && !isPaused && !isExitConfirmationOpen;
+    const draw = () => {
+      const liveElapsed = running && activeSinceRef.current !== null
+        ? Math.max(0, performance.now() - activeSinceRef.current) : 0;
+      sphereScale.set(getBreathSphereScale(phase.kind, phaseElapsedMsRef.current + liveElapsed, phase.durationSec));
+      if (running && typeof window.requestAnimationFrame === 'function') frame = window.requestAnimationFrame(draw);
+    };
+    draw();
+    return () => { if (frame !== null) window.cancelAnimationFrame(frame); };
+  }, [sphereScale, isPreparing, isPaused, isExitConfirmationOpen, phase, flatIndex, preparationKey]);
 
   if (!current || !phase || !stage) return null;
 
@@ -673,13 +674,16 @@ export function BreathPracticeScreen({
             style={{
               width: '100%',
               height: '100%',
+              scale: sphereScale,
               background: `radial-gradient(circle at 38% 34%, ${phaseColor}14 0%, ${phaseColor}30 55%, ${phaseColor}55 100%)`,
               border: `2px solid ${phaseColor}55`,
               boxShadow: isHold
                 ? `0 0 44px ${HOLD_ACCENT}45, inset 0 0 30px ${HOLD_ACCENT}30`
                 : `0 0 34px ${phaseColor}22`,
             }}
-            animate={sphereControls}
+            animate={isHold && !isPaused && !isExitConfirmationOpen
+              ? { boxShadow: [`0 0 34px ${HOLD_ACCENT}35, inset 0 0 24px ${HOLD_ACCENT}22`, `0 0 48px ${HOLD_ACCENT}55, inset 0 0 34px ${HOLD_ACCENT}35`, `0 0 34px ${HOLD_ACCENT}35, inset 0 0 24px ${HOLD_ACCENT}22`], transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } }
+              : { boxShadow: isHold ? `0 0 44px ${HOLD_ACCENT}45, inset 0 0 30px ${HOLD_ACCENT}30` : `0 0 34px ${phaseColor}22`, transition: { duration: 0 } }}
           >
             <div className="flex flex-col items-center text-center px-6">
               <span
